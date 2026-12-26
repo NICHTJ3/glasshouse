@@ -14,7 +14,7 @@ Execute the `build` skill for one slice.
 - Fetch origin. If `<slice.base>` updated, rebase `<slice.branch>` onto it.
 - Work in `.gardner/<ticket-id>/worktrees/<repo>` (git worktree). If hardcoded paths apply (see `knowledge/local-dev.md`), work in place.
 - Follow `knowledge/engineering-standards.md`. Implement only the slice items.
-- Run `node <plugin-root>/scripts/gardner.mjs check <repo>` before the review swarm. If Tend is not set up, stop and ask the human to run `/gardner:setup`.
+- Run `node <plugin-root>/scripts/gardner.mjs check <repo>` before the review swarm. If Tend is not set up, stop and ask the human to run `/setup`.
 - Write concise verification output and repo working paths to `slices/<slice-id>/04-verification.md`.
 - Set each completed slice `checklist.json` item to `"PASS"` with runtime evidence.
 - MUST NOT touch any `votes/` directory. MUST NOT push to remote.

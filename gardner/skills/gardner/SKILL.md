@@ -1,6 +1,6 @@
 ---
 name: gardner
-description: Turn a ticket, epic, or idea into reviewed, stacked pull requests. Use for /gardner:gardner status, ui, or abort, or to start work on a ticket.
+description: Turn a ticket, epic, or idea into reviewed, stacked pull requests. Use for /gardner status, ui, or abort, or to start work on a ticket.
 ---
 
 # Gardner
@@ -40,27 +40,27 @@ Accept a ticket, an epic, or an idea.
 - Epic: Default to tier 2 unless `--tier` overrides.
 - If the ticket ID is `tend` in any letter case, stop and ask for a different local ticket ID.
 
-Run `/gardner:setup` once before the first ticket in a workspace.
+Run `/setup` once before the first ticket in a workspace.
 
 ## Commands
 
-- `/gardner:gardner status`: Print a markdown table of active `.gardner/*` tickets, tiers, slice progress, and pending gates. Exclude `.gardner/tend/`. Stop.
-- `/gardner:gardner ui`: If port 4310 is closed, start `bun run <plugin-root>/scripts/ui.ts` in the background. Print `http://localhost:4310`. Stop.
-- `/gardner:gardner abort <ticket-id>`:
+- `/gardner status`: Print a markdown table of active `.gardner/*` tickets, tiers, slice progress, and pending gates. Exclude `.gardner/tend/`. Stop.
+- `/gardner ui`: If port 4310 is closed, start `bun run <plugin-root>/scripts/ui.ts` in the background. Print `http://localhost:4310`. Stop.
+- `/gardner abort <ticket-id>`:
   - Reject `tend` in any letter case; it contains local checks and reports, not a ticket.
   - Run `git worktree remove --force` on `.gardner/<ticket-id>/worktrees/*`.
   - List the unpushed `feat/<ticket-id>*` branches. Ask the human to confirm with `ask_user`. Delete the branches ONLY after confirmation. If the human declines, keep them.
   - Delete `.gardner/<ticket-id>/`.
   - Stop.
-- `/gardner:learn <ticket-id>`: Propose knowledge updates from ticket feedback. Stop.
-- `/gardner:tend`: Investigate recurring mistakes and propose durable fixes or approved local checks. Stop.
-- `/gardner:setup`: Detect workspace repos and configure approved local Gardner checks. Stop.
+- `/learn <ticket-id>`: Propose knowledge updates from ticket feedback. Stop.
+- `/tend`: Investigate recurring mistakes and propose durable fixes or approved local checks. Stop.
+- `/setup`: Detect workspace repos and configure approved local Gardner checks. Stop.
 
 ## Resume Rule
 
 On startup, inspect `.gardner/<ticket-id>/`. Skip each completed step whose artifacts exist and whose gates passed. If `--fresh` is passed, do NOT skip.
 
-Run `/gardner:setup` once per workspace. It initializes Tend checks in each selected repo. Run `/gardner:tend` later to investigate recurring mistakes or change local rules.
+Run `/setup` once per workspace. It initializes Tend checks in each selected repo. Run `/tend` later to investigate recurring mistakes or change local rules.
 
 ## Agent Effort Settings
 

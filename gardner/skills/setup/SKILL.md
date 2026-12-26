@@ -1,6 +1,6 @@
 ---
 name: setup
-description: Initialize Gardner for a workspace, detect repositories and language toolchains, and configure local Tend checks. Use for /gardner:setup before the first ticket or after workspace changes.
+description: Initialize Gardner for a workspace, detect repositories and language toolchains, and configure local Tend checks. Use for /setup before the first ticket or after workspace changes.
 ---
 
 # Gardner Setup

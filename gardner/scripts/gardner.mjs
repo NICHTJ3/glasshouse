@@ -48,7 +48,7 @@ function readRules(repo) {
   const path = join(root, RULES_RELATIVE_PATH);
   if (!existsSync(path)) {
     if (existsSync(join(root, ".orion"))) {
-      throw new Error(`Legacy .orion state found in ${root}. Migrate it before using Gardner; see /gardner:setup.`);
+      throw new Error(`Legacy .orion state found in ${root}. Migrate it before using Gardner; see /setup.`);
     }
     throw new Error(`Gardner is not set up in ${repo}. Run "node <plugin-root>/scripts/gardner.mjs setup".`);
   }
@@ -133,7 +133,7 @@ export function setup(repo) {
   const runner = join(localDir, "gardner.mjs");
   const rules = join(localDir, "rules.json");
   if (!existsSync(rules) && existsSync(join(root, ".orion"))) {
-    throw new Error(`Legacy .orion state found in ${root}. Migrate it before using Gardner; see /gardner:setup.`);
+    throw new Error(`Legacy .orion state found in ${root}. Migrate it before using Gardner; see /setup.`);
   }
   mkdirSync(localDir, { recursive: true });
   if (!existsSync(rules)) writeFileSync(rules, `${JSON.stringify(RULES_TEMPLATE, null, 2)}\n`);

@@ -1,6 +1,6 @@
 ---
 name: tend
-description: Investigate recurring agent mistakes and corrections. Propose evidence-backed architecture, type, test, or lint fixes, and configure approved local checks. Use for /gardner:tend or repeated review feedback.
+description: Investigate recurring agent mistakes and corrections. Propose evidence-backed architecture, type, test, or lint fixes, and configure approved local checks. Use for /tend or repeated review feedback.
 ---
 
 # Tend
@@ -25,7 +25,7 @@ Tend finds recurring mistakes and proposes changes to the environment that preve
 
 ## Plan and Approval
 
-- Before writing a report, run `/gardner:setup` for the repo if Tend is not set up. If the human declines setup, present the report without writing local state.
+- Before writing a report, run `/setup` for the repo if Tend is not set up. If the human declines setup, present the report without writing local state.
 - Write a report under `.gardner/tend/reports/` in the repository. Include sources, observed patterns, counts, proposed fixes, prototype results, tradeoffs, verification steps, and remaining uncertainties.
 - Present a prioritized plan with scope, affected files, and risks. Distinguish a prototype from a completed fix.
 - Stop for human approval before changing repository files or enabling a rule. If the human approves implementation, use Gardner's existing workflow and execute only the approved scope.
