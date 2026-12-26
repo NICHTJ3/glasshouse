@@ -1,0 +1,6 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "orion",
+  "version": "0.1.0",
+  "description": "Ticket-to-stacked-PR pipeline with triage, document board, and code review swarm."
+}
