@@ -1,14 +1,14 @@
-# Potting Shed
+# Glasshouse
 
-Potting Shed is a marketplace for agent plugins. Landscape is its first plugin.
+Glasshouse is a marketplace for agent plugins. Landscape is its first plugin.
 
 ## Install Landscape
 
 After the marketplace is available on the repository's default branch:
 
 ```sh
-copilot plugin marketplace add NICHTJ3/agentic-tinkering
-copilot plugin install landscape@potting-shed
+copilot plugin marketplace add NICHTJ3/glasshouse
+copilot plugin install landscape@glasshouse
 ```
 
 ## Grow and Tend
