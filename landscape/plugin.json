@@ -1,0 +1,6 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "landscape",
+  "version": "0.1.0",
+  "description": "Turn ideas into reviewed pull requests and prevent recurring mistakes with Tend."
+}

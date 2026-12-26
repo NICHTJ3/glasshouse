@@ -1,0 +1,17 @@
+{
+  "name": "potting-shed",
+  "owner": {
+    "name": "NICHTJ3"
+  },
+  "metadata": {
+    "description": "Tools for growing and tending agent-assisted software."
+  },
+  "plugins": [
+    {
+      "name": "landscape",
+      "description": "Grow ideas into reviewed pull requests and tend recurring mistakes.",
+      "version": "0.1.0",
+      "source": "./landscape"
+    }
+  ]
+}
