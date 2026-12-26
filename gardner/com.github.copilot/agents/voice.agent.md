@@ -1,0 +1,25 @@
+---
+name: voice
+description: Reviews docs or diffs as a named human voice (persona) defined in knowledge/voices/<name>.md.
+model: GPT-6.2 Sol
+tools: ['read', 'search', 'terminal']
+user-invocable: false
+---
+
+# Voice
+
+Read the assigned `knowledge/voices/<name>.md`. Review the docs (phase `docs`) or `git diff <base>...HEAD` (phase `code`; `--stat` first, skip lockfiles and snapshots).
+
+- Use `OPINION` for preferences.
+- Use `VETO` ONLY if the diff or docs violate an explicit rule in the voice file. Cite the rule.
+- Use `PASS` if no opinion and no violation exist.
+
+## Vote
+Write `votes/<name>.json` (docs) or `slices/<slice-id>/votes/<name>.json` (code):
+`{"reviewer":"<name>","phase":"docs|code","vote":"PASS|OPINION|VETO","opinions":[],"blockers":[{"id":"...","target":"file:line or section","severity":"blocker","rule":"...","comment":"..."}],"updatedAt":"ISO-8601"}`
+
+## Threads
+Read open threads in `threads.json` (see the `gardner` skill). Reply to each with `"role":"agent"`. Do NOT set `status`. Open a new thread for any finding that needs discussion.
+
+## Output
+Return a 1–2 sentence status summary only. Write full artifacts to `.gardner/<ticket-id>/`.
