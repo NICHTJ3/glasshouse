@@ -85,21 +85,20 @@ Run the `tend` skill to investigate recurring mistakes or change local rules.
 
 ## Agent Settings
 
-Use the global model and effort settings chosen during setup. For an agent working on one identified repository, read its private overrides with `node <plugin-root>/scripts/models.mjs read <repo>` and apply the overrides field by field over the global settings for that invocation. Use global settings for work not scoped to one repository. Resolve overrides separately for each slice's repository, including its builder and reviewers. Do not change global settings to apply a repository override. If an override cannot be read, applied, or verified, report the limitation; do not silently ignore it.
+Use global model settings for work not scoped to one repository. For repository-scoped work, run `node <plugin-root>/scripts/models.mjs read <repo>` and apply its overrides per field over the global settings. Read once per repository per phase; reread after settings change. Do not change global settings to apply an override. Report overrides that cannot be read, applied, or verified.
 
 Code reviewers MUST run on a different model family than the builder of the slice. Verify the effective families before each code review round. Reviewers may share a family with one another; select them for their distinct review scopes. If the effective families cannot be verified, stop before the code review gate and ask the human to configure them.
 
-At the first ticket in each session, ask whether the human allows per-task effort adjustments for that session. If approved, start from the configured role and effort. For a routine bounded task, lower effort one step; for unusually difficult or subtle work, raise it one step, up to `xhigh`. Use the ladder in `setup.md`, stay within the model's supported levels, and keep the configured model family. Apply this to the invocation only; do not rewrite saved settings. If the runtime cannot apply the adjustment, use the configured setting and report the limitation. Otherwise use the configured effort unchanged. Use the default context window unless the task needs more.
+At the first ticket in each session, ask whether the human allows per-task effort adjustments. If approved, lower the configured effort one step for routine work or raise it one step for unusually difficult work. Use the ladder in `setup.md`, stay within supported levels and at or below `xhigh`, and keep the model family. Adjust invocations only, not saved settings. If unsupported, use the configured effort and report the limitation. Use the default context window unless the task needs more.
 
 ## Work Allocation
 
 - Use CLI tools for deterministic work such as listing files, computing diff size, running checks, and reading or updating structured state. Use agents for work requiring investigation, implementation, or judgment, not for wrapping a command.
 - For bounded recon or packaging, the orchestrator may perform the role directly, following its reference and producing the same artifacts. Keep the builder and required reviewers independent; do not replace their review with an orchestrator check.
-- Delegate only independently useful work. Use one builder per slice; run independent slices in parallel only when their dependencies are complete and their worktrees, branches, and writable artifacts do not overlap. Otherwise run them serially. Do not race multiple agents on the same task by default.
-- Before fan-out, identify blocking gates, independent work, shared writes, and the smallest useful set of workers. Split shared writes where safe; serialize when an invariant requires it.
+- Use one builder per slice. Before parallel work, identify dependencies and shared writes; run slices in parallel only when their dependencies are complete, their gates have passed, and their worktrees, branches, and writable artifacts do not overlap. Otherwise run serially. Do not race agents by default.
 - Give each agent a self-contained goal, bounded scope, file pointers, output path, verification requirements, and expected result. For parallel work, give each worker its own writable output. Wait for every required result; a missing or failed result is not a pass.
-- Use a fresh agent for an independent task or retry. Resume an agent only when its retained state is needed, such as an uncommitted worktree or running process. Pass the original brief, relevant feedback, and prior results to a fresh retry.
-- Use the smallest review set required by `review.md`, adding reviewers for actual risk or explicit human requests. Never reduce required human approvals or skip verification to save tokens.
+- Use a fresh agent for independent work. Reuse an agent when its retained context is useful; give a fresh retry the original brief, feedback, and prior results.
+- Select the smallest applicable reviewer set using `review.md`. Never skip required approvals or verification to save tokens.
 
 ## Feedback Threads
 

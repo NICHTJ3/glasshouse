@@ -18,7 +18,7 @@ Reviewers independently try to falsify the author's claims within their assigned
 
 ## Code Review Swarm (every slice)
 - State the slice `intent` first. Reviewers judge whether the diff achieves it. Reviewers do NOT judge whether the intent is right.
-- Use `git diff --numstat <base>...HEAD` and `git diff --name-only <base>...HEAD` to measure changed lines and files. Count additions plus deletions. Exclude lockfiles and snapshots from the size calculation, not from review or risk assessment. Treat binary changes as medium or large. If measurement fails, stop rather than assuming a small diff.
+- Use `git diff --numstat <base>...HEAD` to count files and added plus deleted lines. Exclude lockfiles and snapshots from the size calculation, not from review or risk assessment. Treat binary changes as medium or large. If measurement fails, stop rather than assuming a small diff.
 - Pick reviewers by size and risk. Add matching substantive voice agents.
 
 | Size | Threshold | Reviewers |
@@ -29,7 +29,6 @@ Reviewers independently try to falsify the author's claims within their assigned
 - Tier 2 slices always add `board-security`.
 - Also add `board-security` regardless of size or tier for changes affecting authentication, authorization, secrets, sensitive data, trust boundaries, or other security-sensitive behavior. When risk is unclear, include it.
 - Add `board-domain` ONLY if the slice adds new domain symbols or endpoints.
-- Record the selected reviewers and why each was selected with the review results.
 - Run the selected reviewers in parallel when possible. Reviewers MUST read the diff, `04-verification.md`, and `checklist.json`. A missing, failed, or incomplete reviewer result blocks the gate.
 - Advance ONLY if every reviewer = PASS, no voice = VETO, and `human.json` (if present) is not FAIL.
 - Also require the current code review approval for this slice.
