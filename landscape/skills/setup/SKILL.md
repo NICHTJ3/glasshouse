@@ -1,6 +1,6 @@
 ---
 name: setup
-description: Configure Landscape agent models, reasoning, runtime tools, and repository checks. Use for /landscape:setup or /landscape:grow setup.
+description: Configure Landscape agent models, reasoning, runtime tools, and repository checks. Use for /landscape:setup.
 ---
 
 # Landscape Setup
@@ -9,7 +9,7 @@ Configure global agent models and reasoning once per user. Re-run to change them
 
 ## Choose Scope
 
-- When the human runs `/landscape:setup` or `/landscape:grow setup`, ask whether to configure global settings or a private repository override.
+- When the human runs `/landscape:setup`, ask whether to configure global settings or a private repository override.
 - For global settings, follow Model and Reasoning Budget and Optional Credit Limit below. Configure checks only when the human selects a repository.
 - For a repository override, offer the current repository when identifiable, or ask the human to select one. Follow Private Repository Model Overrides below, then stop. Do not change global settings or configure Tend checks.
 - Do not ask for a scope during ordinary tickets. Use the existing global settings and any applicable repository overrides.

@@ -83,7 +83,6 @@ Configure global models and reasoning through `/landscape:setup` before the firs
   - Delete `.landscape/<ticket-id>/`.
   - Stop.
 - `/landscape:grow learn <ticket-id>`: Follow `references/learn.md` to propose knowledge updates. Stop.
-- `/landscape:grow setup`: Alias for `/landscape:setup`. Follow `<plugin-root>/skills/setup/SKILL.md`. Stop.
 - `/landscape:tend`: Investigate recurring mistakes and propose durable fixes or approved local checks. Stop.
 
 ## Resume Rule

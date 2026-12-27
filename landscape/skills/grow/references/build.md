@@ -15,7 +15,7 @@ Run with the `builder` agent, once per slice.
 - Run test commands from the slice worktree. A wrapper script may run against the main checkout instead; confirm which tree it uses.
 - If there is no suitable way to drive the behavior, create a small, reversible verification harness in a temporary directory or worktree. Prove that it exercises the changed behavior and detects a relevant failure. Preserve workspace changes and do not install dependencies without approval.
 - If real behavior cannot be exercised, record the blocker and leave the affected checklist items at `"FAIL"`. Do not advance to review.
-- Run `node <plugin-root>/scripts/landscape.mjs check <repo>` before the review swarm. If setup or a check fails, run the board command in `SKILL.md` from the workspace root. Record the blocker there. If Tend is not set up, stop and ask the human to run `/landscape:grow setup`.
+- Run `node <plugin-root>/scripts/landscape.mjs check <repo>` before the review swarm. If setup or a check fails, run the board command in `SKILL.md` from the workspace root. Record the blocker there. If Tend is not set up, stop and ask the human to run `/landscape:setup`.
 - A successful check with zero active rules confirms configuration only. It is not verification evidence.
 - Record concise verification output and repo working paths in `slices/<slice-id>/04-verification.md`.
 - Commit the slice changes and leave its worktree clean before code review. The UI reviews the committed diff against the slice base.
