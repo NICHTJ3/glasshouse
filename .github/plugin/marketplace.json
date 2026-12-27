@@ -1,0 +1,17 @@
+{
+  "name": "glasshouse",
+  "owner": {
+    "name": "NICHTJ3"
+  },
+  "metadata": {
+    "description": "Agent plugins for software development and related workflows."
+  },
+  "plugins": [
+    {
+      "name": "landscape",
+      "description": "Turn ideas into reviewed pull requests, investigate recurring mistakes, and improve writing.",
+      "version": "0.1.0",
+      "source": "./landscape"
+    }
+  ]
+}
