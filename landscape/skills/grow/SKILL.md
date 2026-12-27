@@ -5,7 +5,7 @@ description: Turn a ticket, epic, or idea into reviewed, stacked pull requests. 
 
 # Grow
 
-State root: `.landscape/<ticket-id>/`. Reserve `tend` (case-insensitive) for local checks and reports; do NOT use it as a ticket ID.
+State root: `.landscape/<ticket-id>/`. Reserve `tend` and `knowledge` (case-insensitive); do NOT use them as ticket IDs.
 
 ## Dependencies
 
@@ -21,7 +21,7 @@ For all written output, follow `<plugin-root>/skills/writing-style/SKILL.md`. Pa
 ## Knowledge
 
 - Resolve `knowledge/` references with `node <plugin-root>/scripts/knowledge.mjs list <repo|-> <scope>`. Use `-` when no repository is identified. Scope is a relative file or directory such as `domains` or `engineering-standards.md`; `.` lists all files. The JSON maps relative paths to effective files.
-- Repository files in `<repo>/.config/landscape/knowledge/` replace global files at the same relative path; global files in `$XDG_CONFIG_HOME/landscape/knowledge/` (or `~/.config/landscape/knowledge/` when unset or relative) replace bundled files. Resolve each repository separately. Pass agents mappings for relevant paths, the repository, and the lookup commands.
+- Repository files in `<repo>/.landscape/knowledge/` replace global files at the same relative path; global files in `$XDG_CONFIG_HOME/landscape/knowledge/` (or `~/.config/landscape/knowledge/` when unset or relative) replace bundled files. Resolve each repository separately. Pass agents mappings for relevant paths, the repository, and the lookup commands.
 - Search effective files with `node <plugin-root>/scripts/knowledge.mjs search <repo|-> <scope> <regex>`. It returns matching paths, not contents. Use narrow scopes and patterns; use `rg -n -C 2 -- <regex> <paths>` for snippets, then read surrounding context as needed. Narrow or paginate large results before drawing conclusions. Do not search raw layers, which include shadowed files.
 - List the `voices` scope and select direct `voices/*.md` files. Inspect their `applies_to` fields with `rg` before reading matching voices. If none exist, skip voice agents. Report missing or unclear metadata. Pass each voice agent its resolved path and unique safe `voice-<name>` vote ID (`[A-Za-z0-9_.-]+`). If multi-repository document review finds different files for the same name, give each a stable, distinct ID. Run a shared file only once.
 - If lookup or search fails, stop and report the error. Reread after knowledge changes.
@@ -47,7 +47,7 @@ Accept a ticket, an epic, or an idea.
 - Ticket or epic: Use its key or issue number as `<ticket-id>`. Read it from its selected provider. Record the provider and ticket link in `01-context.md` for later steps.
 - Idea (free text, no key): Derive a lowercase kebab-case `<ticket-id>` from the idea. Save the original text to `00-idea.md`. Create no remote ticket before the human gate.
 - Epic: Default to tier 2 unless `--tier` overrides.
-- If the ticket ID is `tend` in any letter case, stop and ask for a different local ticket ID.
+- If the ticket ID is `tend` or `knowledge` in any letter case, stop and ask for a different local ticket ID.
 
 ## Human review
 
@@ -73,10 +73,10 @@ Follow `references/setup.md` to configure models and reasoning before the first 
 
 ## Commands
 
-- `/landscape:grow status`: Print a markdown table of active `.landscape/*` tickets, tiers, slice progress, and pending gates. Exclude `.landscape/tend/`. Stop.
+- `/landscape:grow status`: Print a markdown table of active `.landscape/*` tickets, tiers, slice progress, and pending gates. Exclude `.landscape/tend/` and `.landscape/knowledge/`. Stop.
 - `/landscape:grow ui`: If port 4310 is closed, start `bun run <plugin-root>/scripts/ui.ts` in the background. Print `http://localhost:4310`. Stop.
 - `/landscape:grow abort <ticket-id>`:
-  - Reject `tend` in any letter case; it contains local checks and reports, not a ticket.
+  - Reject `tend` and `knowledge` in any letter case; they are not tickets.
   - Run `git worktree remove --force` on `.landscape/<ticket-id>/worktrees/*`.
   - List the unpushed `feat/<ticket-id>*` branches. Ask the human to confirm with `ask_user`. Delete the branches ONLY after confirmation. If the human declines, keep them.
   - Delete `.landscape/<ticket-id>/`.

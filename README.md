@@ -62,11 +62,13 @@ Other Grow commands:
 
 Landscape resolves Markdown files by relative path. The last matching file wins:
 
-1. Bundled defaults in the plugin's `knowledge/` directory.
+1. Bundled defaults in the Grow skill's `knowledge/` directory.
 2. User-global files in `$XDG_CONFIG_HOME/landscape/knowledge/`, or `~/.config/landscape/knowledge/` if unset or relative.
-3. Repository files in `.config/landscape/knowledge/`.
+3. Repository files in `.landscape/knowledge/`.
 
 For example, add `domains/orders.md` for domain knowledge or `voices/reviewer.md` for a reviewer voice. Copy the bundled `templates/voice.template.md` to start a voice. Commit repository files when sharing them with contributors. Other files remain available from the lower-priority layers.
+
+If an earlier Landscape setup ignored all of `.landscape/`, rerun `node <plugin-root>/scripts/landscape.mjs setup <repo>` to allow repository knowledge to be tracked. Migrate any existing ticket named `knowledge` first; that ID is now reserved. Check repository or global Git ignore rules if the files remain ignored.
 
 Agents use scoped lookups to avoid reading unrelated files. These commands list effective domain files and search them:
 

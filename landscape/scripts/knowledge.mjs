@@ -5,7 +5,7 @@ import { homedir } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const bundledKnowledge = resolve(dirname(fileURLToPath(import.meta.url)), "../knowledge");
+const bundledKnowledge = resolve(dirname(fileURLToPath(import.meta.url)), "../skills/grow/knowledge");
 
 function repositoryRoot(repo) {
   const result = spawnSync("git", ["-C", resolve(repo), "rev-parse", "--show-toplevel"], { encoding: "utf8" });
@@ -57,7 +57,7 @@ export function resolveKnowledge(repo, options = {}) {
   addFiles(global, files, scope);
   if (root) {
     let path = root;
-    for (const part of [".config", "landscape", "knowledge"]) {
+    for (const part of [".landscape", "knowledge"]) {
       path = join(path, part);
       try {
         if (lstatSync(path).isSymbolicLink()) throw new Error(`Knowledge symlinks are not supported: ${path}`);
@@ -66,7 +66,7 @@ export function resolveKnowledge(repo, options = {}) {
         break;
       }
     }
-    addFiles(join(root, ".config", "landscape", "knowledge"), files, scope);
+    addFiles(join(root, ".landscape", "knowledge"), files, scope);
   }
   return { repo: root, files };
 }

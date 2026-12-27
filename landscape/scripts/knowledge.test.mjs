@@ -29,7 +29,7 @@ test("knowledge layers resolve per file and keep repositories isolated", (t) => 
   put(bundled, "voices/alex.md", "bundled");
   const globalVoice = put(global, "voices/alex.md", "global");
   const globalDomain = put(global, "domains/shared.md");
-  const project = join(repo, ".config", "landscape", "knowledge");
+  const project = join(repo, ".landscape", "knowledge");
   const repoVoice = put(project, "voices/alex.md", "repo");
   const repoDomain = put(project, "domains/project.md");
   const options = { bundledDir: bundled, globalDir: global };
@@ -45,7 +45,7 @@ test("knowledge layers resolve per file and keep repositories isolated", (t) => 
   assert.equal(resolveKnowledge(other, options).files["domains/project.md"], undefined);
   const worktree = join(root, "worktree");
   execFileSync("git", ["-C", repo, "worktree", "add", "--orphan", worktree], { stdio: "ignore" });
-  const worktreeVoice = put(join(worktree, ".config", "landscape", "knowledge"), "voices/alex.md");
+  const worktreeVoice = put(join(worktree, ".landscape", "knowledge"), "voices/alex.md");
   assert.equal(resolveKnowledge(worktree, options).files["voices/alex.md"], worktreeVoice);
   const voices = resolveKnowledge(repo, { ...options, scope: "voices" }).files;
   assert.deepEqual(Object.keys(voices), ["voices/alex.md"]);
@@ -81,6 +81,6 @@ test("knowledge lookup fails on invalid repositories and symlinks", (t) => {
   const repo = join(root, "repo");
   mkdirSync(repo);
   execFileSync("git", ["init", "-q", repo]);
-  symlinkSync(global, join(repo, ".config"));
+  symlinkSync(global, join(repo, ".landscape"));
   assert.throws(() => resolveKnowledge(repo, { bundledDir: bundled, globalDir: join(root, "empty") }), /symlinks are not supported/);
 });

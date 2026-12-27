@@ -1,14 +1,14 @@
 // Landscape review UI. Run: bun run scripts/ui.ts (zero dependencies).
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { ROOT, ApprovalError, json, safe, state, saveArtifact, saveBoard, saveReview } from "./approvals.mjs";
+import { ROOT, ApprovalError, json, safe, safeTicket, state, saveArtifact, saveBoard, saveReview } from "./approvals.mjs";
 
 const PORT = 4310;
 
 // Agents append replies to threads.json directly (author, role "agent"). This endpoint writes human messages.
 async function thread(req: Request) {
   const b = await req.json().catch(() => null);
-  if (!b || !safe(b.ticket) || b.ticket.toLowerCase() === "tend" || !["docs", "code"].includes(b.phase)) return new Response("bad request", { status: 400 });
+  if (!b || !safeTicket(b.ticket) || !["docs", "code"].includes(b.phase)) return new Response("bad request", { status: 400 });
   let dir = join(ROOT, b.ticket);
   if (!existsSync(dir)) return new Response("ticket not found", { status: 404 });
   if (b.phase === "code") {

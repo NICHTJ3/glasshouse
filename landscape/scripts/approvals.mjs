@@ -14,6 +14,7 @@ export const artifactFiles = {
 };
 export const boardStatuses = ["proposed", "todo", "in-progress", "review", "blocked", "done"];
 export const safe = (s) => typeof s === "string" && /^[\w.-]+$/.test(s) && s !== "." && s !== "..";
+export const safeTicket = (s) => safe(s) && !["tend", "knowledge"].includes(s.toLowerCase());
 export const read = (p) => existsSync(p) ? readFileSync(p, "utf8") : null;
 export const json = (p) => {
   const text = read(p);
@@ -34,7 +35,7 @@ export class ApprovalError extends Error {
 }
 
 function ticketBase(ticket) {
-  if (!safe(ticket) || ticket.toLowerCase() === "tend") throw new ApprovalError("invalid ticket");
+  if (!safeTicket(ticket)) throw new ApprovalError("invalid ticket");
   const base = join(ROOT, ticket);
   if (!existsSync(base)) throw new ApprovalError("ticket not found", 404);
   return base;
@@ -58,7 +59,7 @@ function proposalState(base) {
   const file = join(base, "proposal.json");
   if (!existsSync(file)) return null;
   const proposal = json(file);
-  if (!proposal || !safe(proposal.parent) || !["ticket", "epic"].includes(proposal.type) ||
+  if (!proposal || !safeTicket(proposal.parent) || !["ticket", "epic"].includes(proposal.type) ||
       typeof proposal.title !== "string" || !proposal.title.trim() ||
       typeof proposal.body !== "string" || !proposal.body.trim() ||
       typeof proposal.provider !== "string" || !proposal.provider.trim() ||
@@ -102,7 +103,7 @@ function proposalList(base) {
   const file = join(base, "proposals.json");
   if (!existsSync(file)) return null;
   const ids = json(file);
-  if (!Array.isArray(ids) || ids.some((id) => !safe(id)) || new Set(ids).size !== ids.length)
+  if (!Array.isArray(ids) || ids.some((id) => !safeTicket(id)) || new Set(ids).size !== ids.length)
     return { error: "Invalid proposals.json" };
   const parent = base.slice(ROOT.length + 1);
   const items = [];
@@ -203,7 +204,7 @@ export function ticketState(ticket) {
   };
 }
 
-export const state = () => dirs(ROOT).filter((id) => safe(id) && id.toLowerCase() !== "tend").map(ticketState);
+export const state = () => dirs(ROOT).filter(safeTicket).map(ticketState);
 
 function save(dir, file, out) {
   mkdirSync(dir, { recursive: true });
