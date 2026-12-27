@@ -24,12 +24,12 @@ Read the matching reference under `<plugin-root>/skills/grow/references/` for ea
 
 | Step | Reference | Agent | Runs for |
 | ---- | ----- | ----- | -------- |
-| 1. Recon and triage | `recon.md` | investigator | all tiers |
+| 1. Recon and triage | `recon.md` | investigator or orchestrator | all tiers |
 | 2–3. Grill, PRD, engineering design, slices | `spec.md` | architect | tier 1, 2 |
 | 4. Document board | `review.md` (docs) | board-*, voice | tier 2 |
 | 5a. Build and verify | `build.md` | builder | all tiers |
 | 5b. Code review swarm | `review.md` (code) | board-*, voice | all tiers |
-| 5c–6. Human gate, PR, cleanup | `ship.md` | packager | all tiers |
+| 5c–6. Human gate, PR, cleanup | `ship.md` | packager or orchestrator | all tiers |
 | Model setup | `setup.md` | orchestrator | before first ticket |
 | Recurring corrections and checks | `tend` skill | orchestrator and plugin hook | on request and after setup |
 
@@ -61,7 +61,7 @@ Accept a ticket, an epic, or an idea.
 - Set In progress when starting or revising work, Review when waiting for a human review, and Done only after all slices ship. Set Blocked when work cannot proceed and explain the blocker in chat. Check status before each step; if the human moves a ticket to Blocked, pause that ticket until the human moves it out or explicitly clears the blocker.
 - Board moves are progress indicators, not approvals or permission to ship. Never skip a gate because a card was moved.
 
-Follow `references/setup.md` to configure models and reasoning before the first ticket. After recon identifies the affected repos, follow its selected-repository checks section for each repo before building.
+Configure global models and reasoning through `/landscape:grow setup` before the first ticket. After recon identifies the affected repos, follow the selected-repository checks section of `references/setup.md` for each repo before building.
 
 ## Commands
 
@@ -74,7 +74,7 @@ Follow `references/setup.md` to configure models and reasoning before the first 
   - Delete `.landscape/<ticket-id>/`.
   - Stop.
 - `/landscape:grow learn <ticket-id>`: Follow `references/learn.md` to propose knowledge updates. Stop.
-- `/landscape:grow setup`: Follow `references/setup.md` to configure models and reasoning. Configure checks only for a repo the human selects. Stop.
+- `/landscape:grow setup`: Ask whether to configure global settings or a private repository override, then follow `references/setup.md`. Stop.
 - `/landscape:tend`: Investigate recurring mistakes and propose durable fixes or approved local checks. Stop.
 
 ## Resume Rule
@@ -85,9 +85,20 @@ Run the `tend` skill to investigate recurring mistakes or change local rules.
 
 ## Agent Settings
 
-Use the model and effort settings chosen during setup. Apply them through the current runtime when delegating. If they cannot be applied or verified, report that limitation.
+Use global model settings for work not scoped to one repository. For repository-scoped work, run `node <plugin-root>/scripts/models.mjs read <repo>` and apply its overrides per field over the global settings. Read once per repository per phase; reread after settings change. Do not change global settings to apply an override. Report overrides that cannot be read, applied, or verified.
 
-Reviewers MUST run on a different model family than the author. If the effective families cannot be verified, stop before the review gate and ask the human to configure them.
+Code reviewers MUST run on a different model family than the builder of the slice. Verify the effective families before each code review round. Reviewers may share a family with one another; select them for their distinct review scopes. If the effective families cannot be verified, stop before the code review gate and ask the human to configure them.
+
+At the first ticket in each session, ask whether the human allows per-task effort adjustments. If approved, lower the configured effort one step for routine work or raise it one step for unusually difficult work. Use the ladder in `setup.md`, stay within supported levels and at or below `xhigh`, and keep the model family. Adjust invocations only, not saved settings. If unsupported, use the configured effort and report the limitation. Use the default context window unless the task needs more.
+
+## Work Allocation
+
+- Use CLI tools for deterministic work such as listing files, computing diff size, running checks, and reading or updating structured state. Use agents for work requiring investigation, implementation, or judgment, not for wrapping a command.
+- For bounded recon or packaging, the orchestrator may perform the role directly, following its reference and producing the same artifacts. Keep the builder and required reviewers independent; do not replace their review with an orchestrator check.
+- Use one builder per slice. Before parallel work, identify dependencies and shared writes; run slices in parallel only when their dependencies are complete, their gates have passed, and their worktrees, branches, and writable artifacts do not overlap. Otherwise run serially. Do not race agents by default.
+- Give each agent a self-contained goal, bounded scope, file pointers, output path, verification requirements, and expected result. For parallel work, give each worker its own writable output. Wait for every required result; a missing or failed result is not a pass.
+- Use a fresh agent for independent work. Reuse an agent when its retained context is useful; give a fresh retry the original brief, feedback, and prior results.
+- Select the smallest applicable reviewer set using `review.md`. Never skip required approvals or verification to save tokens.
 
 ## Feedback Threads
 

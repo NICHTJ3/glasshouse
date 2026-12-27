@@ -1,9 +1,9 @@
 # Landscape Recon & Triage
 
-Run with the `investigator` agent.
+Run with the `investigator` agent or directly in the orchestrator for bounded recon. In either case, produce the same artifacts and triage.
 
 ## Recon
-- Scan workspace repos (depth <= 2).
+- Identify affected repos from the ticket and workspace. Use a bounded CLI listing when necessary (depth <= 2); do not scan unrelated repos.
 - Read `knowledge/ubiquitous-language.md`, `knowledge/local-dev.md`, and matching `knowledge/domains/*.md`.
 - Query the selected documentation provider (read-only, max 5 relevant pages) ONLY if:
   - local domain docs lack coverage, or
