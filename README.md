@@ -17,6 +17,8 @@ copilot plugin marketplace add NICHTJ3/glasshouse
 copilot plugin install landscape@glasshouse
 ```
 
+Landscape uses Node.js 18 or newer, Git, and ripgrep. The optional ticket board also uses Bun. Setup checks these tools and asks before installing or upgrading them.
+
 ## 🌱 Grow
 
 Give Grow a ticket, epic, or idea. It coordinates agents through investigation, planning, implementation, and review. Grow asks for your approval before opening pull requests.

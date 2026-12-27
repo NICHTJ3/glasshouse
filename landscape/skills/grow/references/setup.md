@@ -29,7 +29,7 @@ Configure agent models and reasoning once per user. Re-run to change them. Disco
 - Run this section only when the human requests checks or Grow or Tend needs a specific repository. Do NOT scan the workspace during model setup.
 - Confirm the Landscape plugin is enabled, the workspace is trusted, and `/env` lists its `preToolUse` hook.
 - Inspect that repository's existing manifests, toolchains, lint configuration, and verification commands. A repo can contain multiple languages. For .NET, consider project and solution files, `global.json`, and existing analyzers.
-- Propose existing checks as argv arrays. Ask the human which checks to enable. Do NOT install dependencies or invent rules during setup.
+- Propose existing checks as argv arrays. Ask the human which checks to enable. Do NOT install repository dependencies or invent rules during setup.
 - For the selected repo, run `node <plugin-root>/scripts/landscape.mjs setup <repo-root>`. Add only approved checks to `.landscape/tend/rules.json`.
 - Run `node <plugin-root>/scripts/landscape.mjs check <repo-root>`. Stop if setup, a check, or hook verification fails.
 - Report the selected repo, active checks, and hook status. If no checks are active, say that setup is complete but no behavior was verified. Rules apply only to that repository.
@@ -41,3 +41,12 @@ Configure agent models and reasoning once per user. Re-run to change them. Disco
 - Copy `.gardner/tend/rules.json` or `.orion/gardner/rules.json` to `.landscape/tend/rules.json`. If both exist, ask the human which rules to retain. If neither exists, create an empty `{"version":1,"rules":[]}` file after human approval.
 - Copy any ticket state that the human wants to keep into `.landscape/<ticket-id>/`. Keep the old files until the human confirms the migration.
 - Re-run setup and checks. The review UI reads `.landscape/`, not the old directories.
+
+## Runtime Dependencies
+
+Run this section before model or repository configuration during `/landscape:grow setup`, and before selected-repository checks if not already checked in the session.
+
+- Run `node --version`, `git --version`, `rg --version`, and `bun --version` separately. Report each version or failure. Node.js 18 or newer and Git support the core workflow; ripgrep supports targeted searches; Bun runs the optional UI.
+- For each missing, unusable, or unsupported tool, explain the affected features. Check the operating system and available package managers; propose an exact install or upgrade command and its scope. Ask for approval before each command. Do not execute downloaded install scripts.
+- Run only approved commands, then repeat the version check in the environment Landscape will use. Report failures or unavailable package managers; do not claim a tool was installed until verified.
+- If an essential tool remains unavailable, stop operations that require it. Missing Bun must not block the rest of Grow. If the plugin hook prevents commands because Node is unavailable, ask the human to install or expose Node and restart the session.
