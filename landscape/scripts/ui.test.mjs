@@ -6,9 +6,27 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
+test("knowledge is excluded from ticket state and rejected as a ticket ID", (t) => {
+  const root = mkdtempSync(join(tmpdir(), "landscape-ticket-ids-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  for (const id of ["knowledge", "TEND", "TICKET-1"]) mkdirSync(join(root, ".landscape", id), { recursive: true });
+  const moduleUrl = new URL("./approvals.mjs", import.meta.url).href;
+  const list = spawnSync(process.execPath, ["--input-type=module", "-e",
+    `import { state } from ${JSON.stringify(moduleUrl)}; console.log(JSON.stringify(state().map((ticket) => ticket.id)));`,
+  ], { cwd: root, encoding: "utf8" });
+  assert.equal(list.status, 0, list.stderr);
+  assert.deepEqual(JSON.parse(list.stdout), ["TICKET-1"]);
+  for (const id of ["knowledge", "KNOWLEDGE"]) {
+    const result = spawnSync(process.execPath, [fileURLToPath(new URL("./approvals.mjs", import.meta.url)), "state", id], { cwd: root, encoding: "utf8" });
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /invalid ticket/);
+  }
+});
+
 test("UI and chat share approvals while keeping tickets independent", async (t) => {
   const root = mkdtempSync(join(tmpdir(), "landscape-ui-"));
   mkdirSync(join(root, ".landscape", "tend"), { recursive: true });
+  mkdirSync(join(root, ".landscape", "knowledge"), { recursive: true });
   mkdirSync(join(root, ".landscape", "TICKET-1"), { recursive: true });
   mkdirSync(join(root, ".landscape", "TICKET-2"), { recursive: true });
   mkdirSync(join(root, ".landscape", "TICKET-1-P1"), { recursive: true });
@@ -84,6 +102,7 @@ test("UI and chat share approvals while keeping tickets independent", async (t) 
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ ticket: "TICKET-1", ...body }),
   });
+  assert.equal((await post("/api/thread", { ticket: "knowledge", phase: "docs", target: "x", body: "test" })).status, 400);
   let current = await state();
   assert.equal((await state("TICKET-1-P1")).board.status, "proposed");
   assert.equal((await state("TICKET-1-P2")).proposal.parent, "TICKET-1-P1");

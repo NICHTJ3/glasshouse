@@ -8,5 +8,5 @@
   - `knowledge/voices/<name>.md` for a reviewer preference.
   - `knowledge/ubiquitous-language.md` for a term.
   - `knowledge/domains/<name>.md` for a domain fact.
-- Show the proposed edits. Ask with `ask_user` to approve each one. Write ONLY approved edits.
+- For each edit, follow the Add instructions in `<plugin-root>/skills/knowledge/SKILL.md`.
 - Write each rule so a reviewer can check it. Do NOT add vague preferences.

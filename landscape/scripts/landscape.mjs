@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -10,6 +10,7 @@ const RULES_TEMPLATE = { version: 1, rules: [] };
 const MAX_ACTIVE_RULES = 10;
 const RULE_TIMEOUT_MS = 10_000;
 const LEGACY_STATE_DIRS = [".gardner", ".orion"];
+const TICKET_MARKERS = ["00-ticket.md", "00-idea.md", "board.json", "proposal.json", "slices.json", "worktrees"];
 
 function git(cwd, args) {
   const result = spawnSync("git", ["-C", cwd, ...args], {
@@ -34,6 +35,10 @@ function landscapeRoot(repo) {
     : repositoryRoot(repo);
 }
 
+function knowledgeTicketExists(root) {
+  return TICKET_MARKERS.some((name) => existsSync(join(root, ".landscape", "knowledge", name)));
+}
+
 function isEnabled(repo) {
   try {
     if (git(repo, ["config", "--local", "--get", "landscape.tend.enabled"]) === "true") return true;
@@ -41,7 +46,10 @@ function isEnabled(repo) {
     // A partially initialized local Landscape directory must fail closed.
   }
   const root = landscapeRoot(repo);
-  return existsSync(join(root, ".landscape")) || LEGACY_STATE_DIRS.some((dir) => existsSync(join(root, dir)));
+  const stateDir = join(root, ".landscape");
+  const entries = existsSync(stateDir) ? readdirSync(stateDir) : null;
+  return (entries !== null && (entries.length === 0 || entries.some((entry) => entry !== "knowledge") || knowledgeTicketExists(root))) ||
+    LEGACY_STATE_DIRS.some((dir) => existsSync(join(root, dir)));
 }
 
 function legacyState(root) {
@@ -131,9 +139,14 @@ function appendLocalExclude(repo) {
   const path = isAbsolute(excludePath) ? excludePath : resolve(repo, excludePath);
   mkdirSync(dirname(path), { recursive: true });
   const current = existsSync(path) ? readFileSync(path, "utf8") : "";
-  if (!current.split(/\r?\n/).includes("/.landscape/")) {
-    writeFileSync(path, `${current}${current && !current.endsWith("\n") ? "\n" : ""}/.landscape/\n`);
+  if (current.split(/\r?\n/).includes("/.landscape/") && knowledgeTicketExists(repo)) {
+    throw new Error("An existing ticket uses the reserved ID knowledge. Migrate its state before updating local exclusions.");
   }
+  const patterns = ["/.landscape/*", "!/.landscape/knowledge/"];
+  const lines = current.split(/\r?\n/).filter((line) => line !== "/.landscape/" && !patterns.includes(line));
+  while (lines.at(-1) === "") lines.pop();
+  const updated = `${[...lines, ...patterns].join("\n")}\n`;
+  if (updated !== current) writeFileSync(path, updated);
 }
 
 export function setup(repo) {
@@ -143,10 +156,10 @@ export function setup(repo) {
   const runner = join(localDir, "landscape.mjs");
   const rules = join(localDir, "rules.json");
   assertNoUnmigratedState(root, rules);
+  appendLocalExclude(root);
   mkdirSync(localDir, { recursive: true });
   if (!existsSync(rules)) writeFileSync(rules, `${JSON.stringify(RULES_TEMPLATE, null, 2)}\n`);
   if (!existsSync(runner) && resolve(runner) !== resolve(SCRIPT_PATH)) copyFileSync(SCRIPT_PATH, runner);
-  appendLocalExclude(root);
   git(worktreeRoot, ["config", "--local", "landscape.tend.enabled", "true"]);
   return { root, runner, rules };
 }

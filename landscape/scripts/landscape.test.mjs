@@ -54,6 +54,39 @@ test("setup stores ignored rules locally and can be repeated", (t) => {
   assert.equal(execFileSync("git", ["-C", root, "config", "--local", "--get", "landscape.tend.enabled"], { encoding: "utf8" }).trim(), "true");
 });
 
+test("setup migrates local exclusions while keeping repository knowledge trackable", (t) => {
+  const root = mkdtempSync(join(tmpdir(), "landscape-exclude-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  execFileSync("git", ["-C", root, "init", "-q"]);
+  const exclude = join(root, ".git", "info", "exclude");
+  writeFileSync(exclude, "# Keep this rule\n/custom\n/.landscape/\n");
+  setup(root);
+  const migrated = readFileSync(exclude, "utf8");
+  setup(root);
+  assert.equal(readFileSync(exclude, "utf8"), migrated);
+  assert.match(migrated, /# Keep this rule\n\/custom\n/);
+  mkdirSync(join(root, ".landscape", "knowledge", "domains"), { recursive: true });
+  mkdirSync(join(root, ".landscape", "TICKET-1"), { recursive: true });
+  writeFileSync(join(root, ".landscape", "knowledge", "domains", "orders.md"), "Orders");
+  writeFileSync(join(root, ".landscape", "TICKET-1", "00-ticket.md"), "Ticket");
+  const status = execFileSync("git", ["-C", root, "status", "--porcelain", "--untracked-files=all"], { encoding: "utf8" });
+  assert.match(status, /\.landscape\/knowledge\/domains\/orders\.md/);
+  assert.doesNotMatch(status, /\.landscape\/(?:TICKET-1|tend)\//);
+});
+
+test("setup does not expose an existing ticket named knowledge", (t) => {
+  const root = mkdtempSync(join(tmpdir(), "landscape-reserved-ticket-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  execFileSync("git", ["-C", root, "init", "-q"]);
+  const exclude = join(root, ".git", "info", "exclude");
+  writeFileSync(exclude, "/.landscape/\n");
+  mkdirSync(join(root, ".landscape", "knowledge"), { recursive: true });
+  writeFileSync(join(root, ".landscape", "knowledge", "00-ticket.md"), "Existing ticket");
+  assert.throws(() => setup(root), /reserved ID knowledge/);
+  assert.equal(readFileSync(exclude, "utf8"), "/.landscape/\n");
+  assert.equal(existsSync(join(root, ".landscape", "tend")), false);
+});
+
 for (const [legacyRoot, rulesDir] of [[".orion", "gardner"], [".gardner", "tend"]]) {
   test(`${legacyRoot} state blocks setup and writes until rules are migrated`, (t) => {
     const root = mkdtempSync(join(tmpdir(), "landscape-legacy-"));
@@ -146,6 +179,31 @@ test("pre-tool hook allows repos that did not opt in to Landscape", (t) => {
   }, { write: (value) => out.push(value) });
   assert.deepEqual(result, { gated: false, ok: true });
   assert.equal(out.length, 0);
+});
+
+test("repository knowledge alone does not enable local checks", (t) => {
+  const root = mkdtempSync(join(tmpdir(), "landscape-knowledge-only-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  execFileSync("git", ["-C", root, "init", "-q"]);
+  mkdirSync(join(root, ".landscape", "knowledge"), { recursive: true });
+  const out = [];
+  assert.deepEqual(handleHook({
+    cwd: root, toolName: "bash", toolArgs: { command: "git commit -m test" },
+  }, { write: (value) => out.push(value) }), { gated: false, ok: true });
+  assert.equal(out.length, 0);
+});
+
+test("an existing ticket named knowledge still requires setup", (t) => {
+  const root = mkdtempSync(join(tmpdir(), "landscape-knowledge-ticket-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  execFileSync("git", ["-C", root, "init", "-q"]);
+  mkdirSync(join(root, ".landscape", "knowledge"), { recursive: true });
+  writeFileSync(join(root, ".landscape", "knowledge", "00-ticket.md"), "Existing ticket");
+  const out = [];
+  assert.deepEqual(handleHook({
+    cwd: root, toolName: "bash", toolArgs: { command: "git push" },
+  }, { write: (value) => out.push(value) }), { gated: true, ok: false });
+  assert.match(JSON.parse(out[0]).permissionDecisionReason, /not set up/);
 });
 
 test("pre-tool hook fails closed for an incomplete local Landscape setup", (t) => {

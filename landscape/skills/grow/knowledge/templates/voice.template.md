@@ -1,10 +1,10 @@
 ---
-name: bob
+name: <name>
 applies_to: any
 ---
-# Bob — Reviewer Voice
+# <name> — Reviewer Voice
 
-Placeholder voice. Replace the sections below with real preferences and rules.
+Replace the sections below with preferences and rules.
 
 ## Preferences (use `OPINION`)
 - _Add a preference._

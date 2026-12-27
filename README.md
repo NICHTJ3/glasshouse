@@ -62,6 +62,19 @@ Other Grow commands:
 | `/landscape:grow learn <ticket-id>` | Propose reusable knowledge updates. |
 | `/landscape:grow abort <ticket-id>` | Stop a ticket and clean up its local work. |
 
+### Knowledge and voices
+
+Use `/landscape:knowledge ask <question>` to find knowledge or `/landscape:knowledge add <information>` to propose a change.
+
+Add domain knowledge and reviewer voices as Markdown files:
+
+- **Global:** `$XDG_CONFIG_HOME/landscape/knowledge/`, or `~/.config/landscape/knowledge/`.
+- **Repository:** `.landscape/knowledge/`. Commit these files to share them.
+
+Repository files override global files with the same path; both override bundled defaults. For example, add `domains/orders.md` or use the [voice template](landscape/skills/grow/knowledge/templates/voice.template.md) to create `voices/reviewer.md`. Forks can customize bundled knowledge directly.
+
+If you customized an older plugin installation, copy your knowledge to a global or repository path before updating.
+
 ## ✂️ Tend
 
 Every codebase needs someone to tend to it and stop agents from running amok. Tend investigates recurring agent mistakes, proposes executable fixes, and adds repository rules that prevent agents from ignoring project conventions.

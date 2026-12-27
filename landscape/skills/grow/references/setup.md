@@ -72,6 +72,9 @@ Run this section when the human selects a private repository override in setup. 
 
 ## Earlier Local State
 
+- If an existing ticket uses the ID `knowledge`, ask the human to migrate its state before updating local exclusions. Never overwrite or delete it.
+- Rerun repository setup to replace an earlier `/.landscape/` local exclusion. If knowledge remains ignored, inspect repository and global Git ignore rules.
+- Before updating a customized older plugin installation, ask the human to copy its knowledge to a global or repository path. Check destinations before copying.
 - If a repo contains `.gardner/` or `.orion/` but no `.landscape/tend/rules.json`, setup and checks stop rather than silently dropping old rules.
 - Inspect the old state and the destination. Do NOT overwrite existing files.
 - Copy `.gardner/tend/rules.json` or `.orion/gardner/rules.json` to `.landscape/tend/rules.json`. If both exist, ask the human which rules to retain. If neither exists, create an empty `{"version":1,"rules":[]}` file after human approval.

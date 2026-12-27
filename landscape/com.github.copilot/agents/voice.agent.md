@@ -14,8 +14,8 @@ Read the assigned `knowledge/voices/<name>.md`. Review the docs (phase `docs`) o
 - Use `PASS` if no opinion and no violation exist.
 
 ## Vote
-Write `votes/<name>.json` (docs) or `slices/<slice-id>/votes/<name>.json` (code):
-`{"reviewer":"<name>","phase":"docs|code","vote":"PASS|OPINION|VETO","opinions":[],"blockers":[{"id":"...","target":"file:line or section","severity":"blocker","rule":"...","comment":"..."}],"updatedAt":"ISO-8601"}`
+Write `votes/<voice-id>.json` (docs) or `slices/<slice-id>/votes/<voice-id>.json` (code) using the assigned ID:
+`{"reviewer":"<voice-id>","phase":"docs|code","vote":"PASS|OPINION|VETO","opinions":[],"blockers":[{"id":"...","target":"file:line or section","severity":"blocker","rule":"...","comment":"..."}],"updatedAt":"ISO-8601"}`
 
 ## Threads
 Read open threads in `threads.json` (see the `grow` skill). Reply to each with `"role":"agent"`. Do NOT set `status`. Open a new thread for any finding that needs discussion.
