@@ -17,12 +17,12 @@ Configure agent models and reasoning once per user. Re-run to change them. Disco
 | investigator, packager | `gpt-6-luna` | `claude-haiku-5.5` |
 | board-domain, voice | `grok-4.7` | `gemini-4-hydrogen` |
 
-- Pick reviewers from different model families than their author and one another; prefer different providers when available. If a candidate is unavailable, choose from the detected models using role suitability and current published pricing. If cost or capability is unknown, say so instead of claiming a saving or a best model.
+- Pick reviewers from a different model family than their author. Prefer diverse reviewer families when they add a useful perspective, but do not require a separate family for every reviewer. If a candidate is unavailable, choose from the detected models using role suitability and current published pricing. If cost or capability is unknown, say so instead of claiming a saving or a best model.
 - Start with these `large` targets: `xhigh` for architect and builder; `high` for board-security and board-staff; `medium` for investigator, packager, board-domain, and voice.
 - For `medium`, lower each target one step. For `small`, lower each target two steps. Use the ladder `xhigh`, `high`, `medium`, `low`; never go below `low`.
 - The preset adjusts reasoning, not the required reviewers or their gates. It is NOT a spending limit.
 - If a model does not offer a target level, show the available levels and ask the human to choose. Offer `inherit` when supported.
-- Show a role-by-role table of model IDs and effort levels. Allow the human to change individual roles. Select enough distinct reviewer families for the roles that can run together, including multiple voices. When a role needs multiple models, obtain approval for per-invocation selections; retain its saved default. If a family cannot be determined or enough families are unavailable, ask for verifiable choices.
+- Show a role-by-role table of model IDs and effort levels. Allow the human to change individual roles. Require a different model family for each reviewer and its author. If a family cannot be determined, ask for a verifiable choice.
 - Show known relative costs and unknowns alongside the table. An inherited or automatic selection is not evidence of a different family; verify every effective family before review. Revisit choices when availability, prices, or observed results change.
 - When usage and task outcomes are available, compare like-for-like work, including retries and review findings, before claiming a configuration saves tokens or maintains quality.
 - Obtain approval before writing settings. On a re-run, preserve choices not explicitly changed.

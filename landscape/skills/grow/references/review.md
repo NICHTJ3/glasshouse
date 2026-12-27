@@ -1,6 +1,6 @@
 # Landscape Review
 
-Max 3 rounds per gate. Each reviewer MUST run on a different model family from the author and from every other reviewer in the round. Follow the family verification rule in `grow/SKILL.md` before launching reviewers.
+Max 3 rounds per gate. Reviewers MUST run on a different model family than the author. Follow the family verification rule in `grow/SKILL.md` before launching reviewers.
 
 Reviewers independently try to falsify the author's claims within their assigned scope. Support findings with concrete evidence and reproduce them when safe and practical; report uncertainty when a finding cannot be reproduced. Do not invent failures or suppress a plausible finding solely because it could not be run.
 

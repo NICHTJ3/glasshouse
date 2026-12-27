@@ -29,7 +29,7 @@ Run setup before the first ticket to choose the models and reasoning levels for 
 /landscape:grow setup
 ```
 
-Setup proposes role-appropriate models from those available in your runtime. It shows known costs and asks for approval before changing settings. At the first ticket of each session, you can also approve per-task reasoning adjustments. Each reviewer uses a different model family from the author and the other reviewers in the round.
+Setup proposes role-appropriate models from those available in your runtime. It shows known costs and asks for approval before changing settings. At the first ticket of each session, you can also approve per-task reasoning adjustments. Reviewers use a different model family from the author.
 
 ### Build
 
