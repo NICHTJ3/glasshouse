@@ -19,6 +19,35 @@ copilot plugin install landscape@glasshouse
 
 Landscape uses Node.js 18 or newer, Git, and ripgrep. The optional ticket board also uses Bun. Setup checks these tools and asks before installing or upgrading them.
 
+## 🔎 Scout
+
+Scout reviews service reliability and investigates incidents across repositories, deployables, regions, and environments.
+
+Install Scout separately after adding the marketplace:
+
+```sh
+copilot plugin install scout@glasshouse
+```
+
+Start a review or investigate an issue:
+
+```text
+/scout:review Review the checkout service in production
+/scout:triage Investigate checkout failures in production
+```
+
+Scout investigates the service and its dashboards, alerts, SLOs, runbooks, and deployments. Reviewers work in parallel where useful; an independent reviewer challenges the coverage and findings. Scout stops and asks when it cannot resolve information needed to complete the review. You can steer it during the review.
+
+Build a service registry entry from available code, deployments, and operational sources:
+
+```text
+/scout:services build checkout
+```
+
+Scout asks whether to save the entry globally or in a repository and shows it for approval. Global entries live in `$XDG_CONFIG_HOME/scout/services/`, or `~/.config/scout/services/` when unset or relative. Repository entries live in `.scout/services/` and override global entries with the same service ID. Both reviews and triage use these entries as leads and verify them against current sources.
+
+Scout supports Application Insights and Azure Monitor through a configured read-only integration or the authenticated Azure CLI. It can also inspect accessible repositories and documentation providers. It does not configure infrastructure or operational assets. Review artifacts are written under `.scout/reviews/` and triage artifacts under `.scout/triage/` in the selected workspace. Artifacts and service entries may contain sensitive operational information; review them before committing or sharing.
+
 ## 🌱 Grow
 
 Give Grow a ticket, epic, or idea. It coordinates agents through investigation, planning, implementation, and review. Grow asks for your approval before opening pull requests.

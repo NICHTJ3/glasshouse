@@ -12,6 +12,12 @@
       "description": "Turn ideas into reviewed pull requests, investigate recurring mistakes, and improve writing.",
       "version": "0.1.0",
       "source": "./landscape"
+    },
+    {
+      "name": "scout",
+      "description": "Review service reliability and investigate operational issues.",
+      "version": "0.1.0",
+      "source": "./scout"
     }
   ]
 }
