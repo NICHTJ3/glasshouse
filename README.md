@@ -1,33 +1,77 @@
 # Glasshouse
 
-Glasshouse provides agent plugins for software development and related workflows. Landscape helps agents turn ideas into reviewed pull requests.
+Glasshouse is a marketplace for agent plugins that help you build things.
 
-## Install Landscape
+## Landscape
+
+Landscape gives agents workflows for building, reviewing, and writing. It takes work from an idea or ticket to pull requests, turns recurring mistakes into enforceable checks, and helps agents write clearly.
+
+## Install
+
+Add the marketplace and install Landscape with Copilot CLI:
 
 ```sh
 copilot plugin marketplace add NICHTJ3/glasshouse
 copilot plugin install landscape@glasshouse
 ```
 
-## Grow, Tend, and Writing Style
+## Grow
 
-- `/landscape:grow` takes an idea or ticket through review to pull requests.
-- `/landscape:grow setup` configures per-agent models and reasoning budgets.
-- `/landscape:tend` investigates recurring corrections and proposes architecture, type, test, or lint fixes.
-- `/landscape:writing-style` drafts, revises, or reviews clear writing.
-- Grow accepts `status`, `ui`, `learn <ticket-id>`, and `abort <ticket-id>`.
+Give Grow a ticket, an epic, or an idea. It coordinates agents to build and review the work, with your approval before it ships.
 
-The slash examples use VS Code's plugin prefix. Copilot CLI lists skills by their own names; invocation can vary by client.
+### Setup
 
-Landscape keeps ticket state in `.landscape/<ticket-id>/` and approved local checks in `.landscape/tend/`. Node.js runs checks; Bun runs the optional review UI. Use the available integrations for the selected ticket, documentation, and code hosting providers.
+Run setup before the first ticket to choose the models and reasoning levels for Grow's agents:
 
-- Discuss changes and approve work in chat or the UI at any time. Start the UI with `/landscape:grow ui` to view tickets on a board and open their details.
-- Proposed tickets and epics have linked cards and their own review flows. Drag cards to move them; workflow progress updates the same board. Moving a card does not approve work.
-- The inbox collects pending reviews and feedback across tickets. Comment on document lines and code diffs in the ticket view.
-- Approve the source ticket, then the PRD and engineering requirements and design document in sequence when applicable. The engineering document informs proposed work and slices.
-- Approve proposed tickets, document review, and each slice's code review separately.
-- Approvals apply to the displayed content. Changed content needs a new approval. Shipping still needs a separate confirmation.
+```text
+/landscape:grow setup
+```
 
-Writing Style uses `curl`, `sha256sum`, and `pdftotext` to prepare and verify a local reference cache.
+### Build
 
-The bundled Copilot hook checks recognized actions when the plugin is loaded and trusted. It does not enforce checks outside Copilot or act as a security boundary.
+Start Grow with a ticket or an idea:
+
+```text
+/landscape:grow Add dark mode to the settings page
+```
+
+Grow takes the work through these phases:
+
+1. **Investigate:** Read the request and affected repositories, then size up the work.
+2. **Plan:** For larger changes, prepare designs and split the work into reviewable pieces.
+3. **Build and review:** Implement and verify each piece, then have other agents review it.
+4. **Ship:** Review the results and approve before Grow opens pull requests.
+
+Grow asks for your approval along the way. Smaller changes skip the extra planning documents.
+
+### UI
+
+Start the optional ticket board with `/landscape:grow ui`. It shows active work, pending approvals, and feedback. Open a ticket to review documents and code, leave comments, or approve work. You can also do this in chat.
+
+Other Grow commands:
+
+| Command | Purpose |
+| --- | --- |
+| `/landscape:grow status` | Show active tickets and pending approvals. |
+| `/landscape:grow learn <ticket-id>` | Propose reusable knowledge updates. |
+| `/landscape:grow abort <ticket-id>` | Stop a ticket and clean up its local work. |
+
+## Tend
+
+Tend investigates recurring agent mistakes and proposes ways to prevent them, including lint rules and other executable checks.
+
+```text
+/landscape:tend <correction, finding, ticket, or repository>
+```
+
+Tend tests proposed rules and asks for approval before enabling them. In a configured repository, Landscape's Copilot hook can block recognized commit, push, and pull request actions when a check fails.
+
+## Writing Style
+
+Writing Style guides agents to write clear, direct text without filler or stock AI phrasing. Grow uses it for written output, and you can invoke it separately:
+
+```text
+/landscape:writing-style <writing request>
+```
+
+The [skill definitions](landscape/skills/) have the full workflow details.
