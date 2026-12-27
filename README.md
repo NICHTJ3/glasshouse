@@ -68,6 +68,8 @@ Landscape resolves Markdown files by relative path. The last matching file wins:
 
 For example, add `domains/orders.md` for domain knowledge or `voices/reviewer.md` for a reviewer voice. Copy the bundled `templates/voice.template.md` to start a voice. Commit repository files when sharing them with contributors. Other files remain available from the lower-priority layers.
 
+Customize bundled knowledge and voices in a fork. For a standard installation, use global or repository overrides.
+
 If an earlier Landscape setup ignored all of `.landscape/`, rerun `node <plugin-root>/scripts/landscape.mjs setup <repo>` to allow repository knowledge to be tracked. Migrate any existing ticket named `knowledge` first; that ID is now reserved. Check repository or global Git ignore rules if the files remain ignored.
 
 Agents use scoped lookups to avoid reading unrelated files. These commands list effective domain files and search them:
