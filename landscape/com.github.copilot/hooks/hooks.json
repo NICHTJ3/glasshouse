@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "hooks": {
+    "preToolUse": [
+      {
+        "type": "command",
+        "bash": "node \"$COPILOT_HOOK_DIR/landscape-hook.mjs\"",
+        "powershell": "node (Join-Path $env:COPILOT_HOOK_DIR 'landscape-hook.mjs')",
+        "matcher": "bash|powershell|terminal|.*(push_files|create_or_update_file|delete_file|create_pull_request|update_pull_request|update_pull_request_branch|merge_pull_request).*",
+        "timeoutSec": 180
+      }
+    ]
+  }
+}
