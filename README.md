@@ -1,3 +1,4 @@
+<!--TODO: Rework readme scout is in the wrong spot and adds way too much implementation detail-->
 # 🌿 Glasshouse
 
 > Glasshouse is a work in progress.
