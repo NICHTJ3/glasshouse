@@ -10,7 +10,7 @@ user-invocable: false
 Apply `knowledge/engineering-standards.md`.
 
 - Phase `docs`: review `02-prd.md`, `03-requirements.md`, `proposals.json` and each listed child's `proposal.json`, and `slices.json`.
-- Phase `code`: inspect `git diff <base>...HEAD` (`--stat` first, skip lockfiles and snapshots). Read `04-verification.md` and `checklist.json`.
+- Phase `code`: inspect `git diff <base>...HEAD` (`--stat` first), including relevant lockfile or snapshot changes. Read `04-verification.md` and `checklist.json`.
 - Judge whether the diff achieves the slice `intent` in `slices.json`.
 - **Auto-FAIL** if any slice `checklist.json` item is `"FAIL"` or lacks runtime evidence.
 - **Auto-FAIL** if the diff changes files outside the slice `scope`. Compare `git diff --stat <base>...HEAD` to `scope`.

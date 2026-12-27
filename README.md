@@ -29,6 +29,8 @@ Run setup before the first ticket to choose the models and reasoning levels for 
 /landscape:grow setup
 ```
 
+Setup proposes role-appropriate models from those available in your runtime. It shows known costs and asks for approval before changing settings. Reviewers use a different model family from the author.
+
 ### Build
 
 Start Grow with a ticket or an idea:
@@ -44,7 +46,7 @@ Grow follows these phases:
 3. **Build and review:** Implement and verify each piece, then have other agents review it.
 4. **Ship:** Review the results and approve before Grow opens pull requests.
 
-Grow asks for your approval along the way. Smaller changes skip the extra planning documents.
+Grow asks for your approval along the way. Smaller changes skip the extra planning documents and use a smaller review set. Security-sensitive changes receive security review regardless of size. Grow uses CLI tools for mechanical work and delegates independent work as needed.
 
 ### UI
 

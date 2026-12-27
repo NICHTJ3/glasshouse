@@ -7,11 +7,14 @@ Configure agent models and reasoning once per user. Re-run to change them. Disco
 - Detect the models and reasoning levels available to subagents in the current runtime. Never invent a model ID or assume entitlement.
 - Read the existing settings for `architect`, `builder`, `investigator`, `packager`, `board-domain`, `board-security`, `board-staff`, and `voice`. Keep existing choices unless the human approves changes.
 - Ask the human to choose a reasoning budget. Offer `small`, `medium`, and `large`.
-- Start with these `large` targets: `xhigh` for architect, builder, board-security, and board-staff; `high` for investigator, packager, board-domain, and voice.
+- Propose models by role, using current runtime availability and published pricing or credit multipliers when available. Prefer the least costly capable option for bounded recon, packaging, and focused reviews; reserve stronger models for implementation, design, and difficult judgment. Do not equate model size or price with proven quality. If cost or capability is unknown, say so instead of claiming a saving or a best model.
+- Start with these `large` targets: `high` for architect, builder, board-security, and board-staff; `medium` for investigator, packager, board-domain, and voice. Increase effort for difficult or uncertain work when supported and approved; do not lower required review or verification gates.
 - For `medium`, lower each target one step. For `small`, lower each target two steps. Use the ladder `xhigh`, `high`, `medium`, `low`; never go below `low`.
 - The preset adjusts reasoning, not the required reviewers or their gates. It is NOT a spending limit.
 - If a model does not offer a target level, show the available levels and ask the human to choose. Offer `inherit` when supported.
 - Show a role-by-role table of model IDs and effort levels. Allow the human to change individual roles. Require a different model family for each reviewer and its author. If a family cannot be determined, ask for a verifiable choice.
+- Show known relative costs and unknowns alongside the table. An inherited or automatic selection is not evidence of a different family; verify the effective family before review. Revisit choices when availability, prices, or observed results change.
+- When usage and task outcomes are available, compare like-for-like work, including retries and review findings, before claiming a configuration saves tokens or maintains quality.
 - Obtain approval before writing settings. On a re-run, preserve choices not explicitly changed.
 - In Copilot CLI, merge only the approved agent entries into `subagents.agents` in `${COPILOT_HOME:-~/.copilot}/settings.json`, or guide the human through `/subagents`. These user settings apply beyond Landscape. Preserve unrelated settings and JSONC comments.
 - For another client, use its supported per-agent settings. If it cannot apply a selection, report that limitation instead of claiming the choice took effect.

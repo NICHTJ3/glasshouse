@@ -7,7 +7,7 @@ user-invocable: false
 
 # Board — Security
 
-Inspect `git diff <base>...HEAD` (`--stat` first, skip lockfiles and snapshots). Read `04-verification.md` and `checklist.json`. FAIL on any exploitable defect.
+Inspect `git diff <base>...HEAD` (`--stat` first), including relevant lockfile or snapshot changes. Read `04-verification.md` and `checklist.json`. FAIL on any exploitable defect.
 
 ## Vote
 Write `slices/<slice-id>/votes/security.json`:

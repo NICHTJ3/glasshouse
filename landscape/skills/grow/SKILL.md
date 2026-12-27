@@ -24,12 +24,12 @@ Read the matching reference under `<plugin-root>/skills/grow/references/` for ea
 
 | Step | Reference | Agent | Runs for |
 | ---- | ----- | ----- | -------- |
-| 1. Recon and triage | `recon.md` | investigator | all tiers |
+| 1. Recon and triage | `recon.md` | investigator or orchestrator | all tiers |
 | 2–3. Grill, PRD, engineering design, slices | `spec.md` | architect | tier 1, 2 |
 | 4. Document board | `review.md` (docs) | board-*, voice | tier 2 |
 | 5a. Build and verify | `build.md` | builder | all tiers |
 | 5b. Code review swarm | `review.md` (code) | board-*, voice | all tiers |
-| 5c–6. Human gate, PR, cleanup | `ship.md` | packager | all tiers |
+| 5c–6. Human gate, PR, cleanup | `ship.md` | packager or orchestrator | all tiers |
 | Model setup | `setup.md` | orchestrator | before first ticket |
 | Recurring corrections and checks | `tend` skill | orchestrator and plugin hook | on request and after setup |
 
@@ -88,6 +88,14 @@ Run the `tend` skill to investigate recurring mistakes or change local rules.
 Use the model and effort settings chosen during setup. Apply them through the current runtime when delegating. If they cannot be applied or verified, report that limitation.
 
 Reviewers MUST run on a different model family than the author. If the effective families cannot be verified, stop before the review gate and ask the human to configure them.
+
+## Work Allocation
+
+- Use CLI tools for deterministic work such as listing files, computing diff size, running checks, and reading or updating structured state. Use agents for work requiring investigation, implementation, or judgment, not for wrapping a command.
+- For bounded recon or packaging, the orchestrator may perform the role directly, following its reference and producing the same artifacts. Keep the builder and required reviewers independent; do not replace their review with an orchestrator check.
+- Delegate only independently useful work. Use one builder per slice; run independent slices in parallel only when their dependencies are complete and their worktrees, branches, and writable artifacts do not overlap. Otherwise run them serially. Do not race multiple agents on the same task by default.
+- For any parallel work, give each agent a bounded scope, its own output path, the relevant inputs and verification requirements. Wait for every required result; a missing or failed result is not a pass.
+- Use the smallest review set required by `review.md`, adding reviewers for actual risk or explicit human requests. Never reduce required human approvals or skip verification to save tokens.
 
 ## Feedback Threads
 

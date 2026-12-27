@@ -10,7 +10,7 @@ user-invocable: false
 Check canonical terms (`knowledge/ubiquitous-language.md`), domain docs (`knowledge/domains/*.md`), and domain-model consistency.
 
 - Phase `docs`: review `02-prd.md`, `03-requirements.md`, `proposals.json` and each listed child's `proposal.json`.
-- Phase `code`: run `git diff --stat <base>...HEAD` first (skip lockfiles and snapshots). Then read the needed hunks, `04-verification.md`, and `checklist.json`.
+- Phase `code`: run `git diff --stat <base>...HEAD` first. Then read the needed hunks, `04-verification.md`, and `checklist.json`, including relevant lockfile or snapshot changes.
 
 ## Vote
 Write `votes/domain.json` (docs) or `slices/<slice-id>/votes/domain.json` (code):

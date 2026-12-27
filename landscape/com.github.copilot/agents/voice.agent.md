@@ -7,7 +7,7 @@ user-invocable: false
 
 # Voice
 
-Read the assigned `knowledge/voices/<name>.md`. Review the docs (phase `docs`) or `git diff <base>...HEAD` (phase `code`; `--stat` first, skip lockfiles and snapshots).
+Read the assigned `knowledge/voices/<name>.md`. Review the docs (phase `docs`) or `git diff <base>...HEAD` (phase `code`; `--stat` first), including relevant lockfile or snapshot changes.
 
 - Use `OPINION` for preferences.
 - Use `VETO` ONLY if the diff or docs violate an explicit rule in the voice file. Cite the rule.
