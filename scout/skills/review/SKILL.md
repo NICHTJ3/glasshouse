@@ -27,6 +27,7 @@ The human may steer at any time. Record scope and priority changes in `scope.md`
 ## 1. Frame
 
 - Identify the requested outcome, initial services or product journeys, authorized boundary, workspace, and relevant environments. Discover related repositories, accounts, subscriptions, regions, and documentation sources from available configuration and integrations. Do not assume one repository equals one service.
+- Resolve relevant service entries using the Lookup instructions in `<plugin-root>/skills/services/SKILL.md`. Treat entries as leads, not proof of current configuration or permission to access a resource. Investigate stale entries and discrepancies against primary sources.
 - Determine available read-only integrations and permissions. Use `<plugin-root>/skills/application-insights/SKILL.md` for Application Insights and Azure Monitor. Use configured repository and documentation integrations for code and runbooks, including Confluence when available and relevant. Do not substitute another provider or broaden access without authorization.
 - Write the initial boundary, discovery leads, sources, and completion criteria to `scope.md`. Define what is in scope and what is explicitly excluded. Distinguish known scope from leads requiring investigation.
 - Gate: proceed when the target and authorized boundary are clear enough to investigate. Exhaust available evidence before asking the human to resolve a necessary ambiguity or access blocker.

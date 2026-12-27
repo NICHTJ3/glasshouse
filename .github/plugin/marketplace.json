@@ -15,7 +15,7 @@
     },
     {
       "name": "scout",
-      "description": "Review service reliability, observability, and operational readiness.",
+      "description": "Review service reliability and investigate operational issues.",
       "version": "0.1.0",
       "source": "./scout"
     }

@@ -5,7 +5,7 @@ description: Discover and inspect Application Insights and Azure Monitor evidenc
 
 # 🔭 Application Insights and Azure Monitor
 
-This is Scout's initial provider adapter. Use it from `scout:review` or for a focused read-only investigation. It describes evidence collection; it does not create dashboards, alerts, resources, or SLOs.
+This is Scout's initial provider adapter. Use it from `scout:review`, `scout:triage`, `scout:services`, or for a focused read-only investigation. It describes evidence collection; it does not create dashboards, alerts, resources, or SLOs.
 
 ## Access and scope
 
@@ -32,4 +32,4 @@ Application Insights does not by itself establish the existence or absence of ex
 - Check request rate, failure rate and latency distributions; dependency failures and latency; and saturation where suitable resource metrics exist. Discover telemetry tables and dimensions before assuming schema, success semantics, sampling, or region labels. Check ingestion gaps, sampling, time ranges, result truncation, and query errors.
 - For workers, look for telemetry supporting processing rate and duration, queue depth and oldest message age, retries, failures, dead letters and stalled processing. These may live in queue or infrastructure resources rather than Application Insights. Trace custom events and metrics to code and product outcomes.
 - Inspect dashboard queries, alert conditions, evaluation windows, target scopes, enabled state and action routing. Compare them with actual flows and relevant regions. Inspect SLI calculations, SLO targets and burn-rate alerts where they exist; do not infer targets or error-budget performance from an alert alone.
-- Record query scope and limitations in Scout's evidence and coverage artifacts. Distinguish no matching data from an absent control, and absence of evidence from proof of absence. Follow the review gates when permissions, telemetry, or provider capabilities prevent a reliable conclusion.
+- Record query scope and limitations in the calling workflow's evidence artifacts. Distinguish no matching data from an absent control, and absence of evidence from proof of absence. Follow the calling workflow's gates when permissions, telemetry, or provider capabilities prevent a reliable conclusion.

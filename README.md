@@ -21,7 +21,7 @@ Landscape uses Node.js 18 or newer, Git, and ripgrep. The optional ticket board 
 
 ## 🔎 Scout
 
-Scout reviews service reliability across repositories, deployables, regions, and environments. It discovers operational assets, follows product journeys, and produces an audit of observability and operational readiness.
+Scout reviews service reliability and investigates incidents across repositories, deployables, regions, and environments.
 
 Install Scout separately after adding the marketplace:
 
@@ -29,15 +29,24 @@ Install Scout separately after adding the marketplace:
 copilot plugin install scout@glasshouse
 ```
 
-Start a review with a service, product, or other boundary:
+Start a review or investigate an issue:
 
 ```text
 /scout:review Review the checkout service in production
+/scout:triage Investigate checkout failures in production
 ```
 
 Scout investigates the service and its dashboards, alerts, SLOs, runbooks, and deployments. Reviewers work in parallel where useful; an independent reviewer challenges the coverage and findings. Scout stops and asks when it cannot resolve information needed to complete the review. You can steer it during the review.
 
-Scout supports Application Insights and Azure Monitor through a configured read-only integration or the authenticated Azure CLI. It can also inspect accessible repositories and documentation providers. It does not configure infrastructure or operational assets. Review artifacts are written under `.scout/reviews/` in the selected workspace; they may contain sensitive operational information and should not be committed or shared without review.
+Build a service registry entry from available code, deployments, and operational sources:
+
+```text
+/scout:services build checkout
+```
+
+Scout asks whether to save the entry globally or in a repository and shows it for approval. Global entries live in `$XDG_CONFIG_HOME/scout/services/`, or `~/.config/scout/services/` when unset or relative. Repository entries live in `.scout/services/` and override global entries with the same service ID. Both reviews and triage use these entries as leads and verify them against current sources.
+
+Scout supports Application Insights and Azure Monitor through a configured read-only integration or the authenticated Azure CLI. It can also inspect accessible repositories and documentation providers. It does not configure infrastructure or operational assets. Review artifacts are written under `.scout/reviews/` and triage artifacts under `.scout/triage/` in the selected workspace. Artifacts and service entries may contain sensitive operational information; review them before committing or sharing.
 
 ## 🌱 Grow
 

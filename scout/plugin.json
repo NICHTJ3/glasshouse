@@ -2,5 +2,5 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "scout",
   "version": "0.1.0",
-  "description": "Review service reliability, observability, and operational readiness."
+  "description": "Review service reliability and investigate operational issues."
 }
