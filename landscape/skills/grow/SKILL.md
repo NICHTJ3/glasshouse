@@ -87,7 +87,7 @@ Run the `tend` skill to investigate recurring mistakes or change local rules.
 
 Use the model and effort settings chosen during setup. Apply them through the current runtime when delegating. If they cannot be applied or verified, report that limitation.
 
-Reviewers MUST run on a different model family than the author. If the effective families cannot be verified, stop before the review gate and ask the human to configure them.
+In each review round, every reviewer MUST run on a different model family from the author and from every other reviewer. Verify the effective families before the round. Use approved per-invocation model selections when multiple agents share a role, without changing its saved default. If the runtime cannot apply them or there are not enough distinct, verifiable families, stop and ask the human to configure them; do not silently reuse a family or omit a required reviewer.
 
 At the first ticket in each session, ask whether the human allows per-task effort adjustments for that session. If approved, start from the configured role and effort. For a routine bounded task, lower effort one step; for unusually difficult or subtle work, raise it one step, up to `xhigh`. Use the ladder in `setup.md`, stay within the model's supported levels, and keep the configured model family. Apply this to the invocation only; do not rewrite saved settings. If the runtime cannot apply the adjustment, use the configured setting and report the limitation. Otherwise use the configured effort unchanged. Use the default context window unless the task needs more.
 
