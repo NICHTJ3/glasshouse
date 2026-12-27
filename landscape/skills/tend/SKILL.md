@@ -39,7 +39,7 @@ Landscape's plugin hook runs approved, mechanically checkable rules. Initialize 
 node <plugin-root>/scripts/landscape.mjs setup <repo>
 ```
 
-This creates `.landscape/tend/rules.json`, copies the runner into `.landscape/tend/`, and excludes `.landscape/` in `.git/info/exclude`. Enable the Landscape plugin, trust the workspace, and confirm the hook in `/env`. Stop before commit or push if the hook is missing.
+This creates `.landscape/tend/rules.json`, copies the runner into `.landscape/tend/`, and excludes local state while leaving `.landscape/knowledge/` trackable in `.git/info/exclude`. Enable the Landscape plugin, trust the workspace, and confirm the hook in `/env`. Stop before commit or push if the hook is missing.
 
 For each proposed check:
 
