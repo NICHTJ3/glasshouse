@@ -10,3 +10,4 @@
   - `knowledge/domains/<name>.md` for a domain fact.
 - For each edit, follow the Add instructions in `<plugin-root>/skills/knowledge/SKILL.md`.
 - Write each rule so a reviewer can check it. Do NOT add vague preferences.
+- Do NOT record ticket IDs, in-flight work, or unanswered questions. Investigate a question first and record only the answer. Skip a fact if leaving it out would change nothing.
