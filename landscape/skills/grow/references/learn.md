@@ -8,6 +8,5 @@
   - `knowledge/voices/<name>.md` for a reviewer preference.
   - `knowledge/ubiquitous-language.md` for a term.
   - `knowledge/domains/<name>.md` for a domain fact.
-- Ask whether each edit belongs in user-global knowledge or a selected repository. Never write to bundled plugin defaults.
-- Show the exact destination and complete proposed file. If creating an override from an inherited file, show inherited content too. Obtain approval before writing; never copy global content into a repository silently.
+- For each edit, follow the Add instructions in `<plugin-root>/skills/knowledge/SKILL.md`.
 - Write each rule so a reviewer can check it. Do NOT add vague preferences.

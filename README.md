@@ -60,6 +60,8 @@ Other Grow commands:
 
 ### Knowledge and voices
 
+Use `/landscape:knowledge ask <question>` to find knowledge or `/landscape:knowledge add <information>` to propose a change.
+
 Add domain knowledge and reviewer voices as Markdown files:
 
 - **Global:** `$XDG_CONFIG_HOME/landscape/knowledge/`, or `~/.config/landscape/knowledge/`.
