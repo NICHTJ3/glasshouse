@@ -2,6 +2,13 @@
 
 Configure global agent models and reasoning once per user. Re-run to change them. Optional private overrides apply to one local repository. Discover repository tools only when a task or the human needs checks.
 
+## Choose Scope
+
+- When the human runs `/landscape:grow setup`, ask whether to configure global settings or a private repository override.
+- For global settings, follow Model and Reasoning Budget and Optional Credit Limit below. Configure checks only when the human selects a repository.
+- For a repository override, offer the current repository when identifiable, or ask the human to select one. Follow Private Repository Model Overrides below, then stop. Do not change global settings or configure Tend checks.
+- Do not ask for a scope during ordinary tickets. Use the existing global settings and any applicable repository overrides.
+
 ## Model and Reasoning Budget
 
 - Detect the models and reasoning levels available to subagents in the current runtime. Never invent a model ID or assume entitlement.
@@ -33,7 +40,7 @@ Configure global agent models and reasoning once per user. Re-run to change them
 
 ## Private Repository Model Overrides
 
-Run this section only for `/landscape:grow setup --repo <repo>`. It changes model selections, not Tend checks.
+Run this section when the human selects a private repository override in setup. It changes model selections, not Tend checks.
 
 - Resolve `<repo>` to the selected Git repository. Read its overrides with `node <plugin-root>/scripts/models.mjs read <repo>`. The script stores them under `${COPILOT_HOME:-~/.copilot}/landscape/repositories/`, keyed by the local Git common directory. Worktrees share overrides; separate clones do not. The file is private to the user and is not committed.
 - Show the global choices, existing overrides, and resulting per-role model and effort. Ask which fields to change or remove. Missing fields use the global choice. Do not copy global values into the override file.

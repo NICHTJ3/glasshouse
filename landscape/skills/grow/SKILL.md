@@ -61,7 +61,7 @@ Accept a ticket, an epic, or an idea.
 - Set In progress when starting or revising work, Review when waiting for a human review, and Done only after all slices ship. Set Blocked when work cannot proceed and explain the blocker in chat. Check status before each step; if the human moves a ticket to Blocked, pause that ticket until the human moves it out or explicitly clears the blocker.
 - Board moves are progress indicators, not approvals or permission to ship. Never skip a gate because a card was moved.
 
-Follow `references/setup.md` to configure models and reasoning before the first ticket. After recon identifies the affected repos, follow its selected-repository checks section for each repo before building.
+Configure global models and reasoning through `/landscape:grow setup` before the first ticket. After recon identifies the affected repos, follow the selected-repository checks section of `references/setup.md` for each repo before building.
 
 ## Commands
 
@@ -74,8 +74,7 @@ Follow `references/setup.md` to configure models and reasoning before the first 
   - Delete `.landscape/<ticket-id>/`.
   - Stop.
 - `/landscape:grow learn <ticket-id>`: Follow `references/learn.md` to propose knowledge updates. Stop.
-- `/landscape:grow setup`: Follow `references/setup.md` to configure models and reasoning. Configure checks only for a repo the human selects. Stop.
-- `/landscape:grow setup --repo <repo>`: Follow the private repository model overrides section in `references/setup.md`. Stop.
+- `/landscape:grow setup`: Ask whether to configure global settings or a private repository override, then follow `references/setup.md`. Stop.
 - `/landscape:tend`: Investigate recurring mistakes and propose durable fixes or approved local checks. Stop.
 
 ## Resume Rule
