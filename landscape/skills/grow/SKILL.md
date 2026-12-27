@@ -89,12 +89,16 @@ Use the model and effort settings chosen during setup. Apply them through the cu
 
 Reviewers MUST run on a different model family than the author. If the effective families cannot be verified, stop before the review gate and ask the human to configure them.
 
+At the first ticket in each session, ask whether the human allows per-task effort adjustments for that session. If approved, start from the configured role and effort. For a routine bounded task, lower effort one step; for unusually difficult or subtle work, raise it one step, up to `xhigh`. Use the ladder in `setup.md`, stay within the model's supported levels, and keep the configured model family. Apply this to the invocation only; do not rewrite saved settings. If the runtime cannot apply the adjustment, use the configured setting and report the limitation. Otherwise use the configured effort unchanged. Use the default context window unless the task needs more.
+
 ## Work Allocation
 
 - Use CLI tools for deterministic work such as listing files, computing diff size, running checks, and reading or updating structured state. Use agents for work requiring investigation, implementation, or judgment, not for wrapping a command.
 - For bounded recon or packaging, the orchestrator may perform the role directly, following its reference and producing the same artifacts. Keep the builder and required reviewers independent; do not replace their review with an orchestrator check.
 - Delegate only independently useful work. Use one builder per slice; run independent slices in parallel only when their dependencies are complete and their worktrees, branches, and writable artifacts do not overlap. Otherwise run them serially. Do not race multiple agents on the same task by default.
-- For any parallel work, give each agent a bounded scope, its own output path, the relevant inputs and verification requirements. Wait for every required result; a missing or failed result is not a pass.
+- Before fan-out, identify blocking gates, independent work, shared writes, and the smallest useful set of workers. Split shared writes where safe; serialize when an invariant requires it.
+- Give each agent a self-contained goal, bounded scope, file pointers, output path, verification requirements, and expected result. For parallel work, give each worker its own writable output. Wait for every required result; a missing or failed result is not a pass.
+- Use a fresh agent for an independent task or retry. Resume an agent only when its retained state is needed, such as an uncommitted worktree or running process. Pass the original brief, relevant feedback, and prior results to a fresh retry.
 - Use the smallest review set required by `review.md`, adding reviewers for actual risk or explicit human requests. Never reduce required human approvals or skip verification to save tokens.
 
 ## Feedback Threads

@@ -7,8 +7,17 @@ Configure agent models and reasoning once per user. Re-run to change them. Disco
 - Detect the models and reasoning levels available to subagents in the current runtime. Never invent a model ID or assume entitlement.
 - Read the existing settings for `architect`, `builder`, `investigator`, `packager`, `board-domain`, `board-security`, `board-staff`, and `voice`. Keep existing choices unless the human approves changes.
 - Ask the human to choose a reasoning budget. Offer `small`, `medium`, and `large`.
-- Propose models by role, using current runtime availability and published pricing or credit multipliers when available. Prefer the least costly capable option for bounded recon, packaging, and focused reviews; reserve stronger models for implementation, design, and difficult judgment. Do not equate model size or price with proven quality. If cost or capability is unknown, say so instead of claiming a saving or a best model.
-- Start with these `large` targets: `high` for architect, builder, board-security, and board-staff; `medium` for investigator, packager, board-domain, and voice. Increase effort for difficult or uncertain work when supported and approved; do not lower required review or verification gates.
+- Use the following Copilot model candidates as starting points, only if the runtime exposes them for the role. They are not claims of entitlement or measured superiority. For other clients, propose available models suited to the same jobs.
+
+| Roles | Starting candidate | Alternative candidate |
+| --- | --- | --- |
+| architect, builder | `claude-sonnet-5.6` | `gpt-6.1-terra` |
+| board-staff, board-security | `gpt-6.1-terra` | `claude-sonnet-5.6` |
+| investigator, packager | `gpt-6-luna` | `claude-haiku-5.5` |
+| board-domain, voice | `gpt-6.1-terra` | `claude-sonnet-5.6` |
+
+- Pick reviewers from a different model family than their author; prefer a different provider when available. If a candidate is unavailable, choose from the detected models using role suitability and current published pricing. If cost or capability is unknown, say so instead of claiming a saving or a best model.
+- Start with these `large` targets: `xhigh` for architect and builder; `high` for board-security and board-staff; `medium` for investigator, packager, board-domain, and voice.
 - For `medium`, lower each target one step. For `small`, lower each target two steps. Use the ladder `xhigh`, `high`, `medium`, `low`; never go below `low`.
 - The preset adjusts reasoning, not the required reviewers or their gates. It is NOT a spending limit.
 - If a model does not offer a target level, show the available levels and ask the human to choose. Offer `inherit` when supported.
