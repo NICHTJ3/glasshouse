@@ -18,6 +18,14 @@ Use the available integrations for the selected ticket, documentation, and code 
 
 For all written output, follow `<plugin-root>/skills/writing-style/SKILL.md`. Pass this path to each agent that produces written output.
 
+## Knowledge
+
+- Resolve `knowledge/` references with `node <plugin-root>/scripts/knowledge.mjs list <repo|-> <scope>`. Use `-` when no repository is identified. Scope is a relative file or directory such as `domains` or `engineering-standards.md`; `.` lists all files. The JSON maps relative paths to effective files.
+- Repository files in `<repo>/.config/landscape/knowledge/` replace global files at the same relative path; global files in `$XDG_CONFIG_HOME/landscape/knowledge/` (or `~/.config/landscape/knowledge/` when unset or relative) replace bundled files. Resolve each repository separately. Pass agents mappings for relevant paths, the repository, and the lookup commands.
+- Search effective files with `node <plugin-root>/scripts/knowledge.mjs search <repo|-> <scope> <regex>`. It returns matching paths, not contents. Use narrow scopes and patterns; use `rg -n -C 2 -- <regex> <paths>` for snippets, then read surrounding context as needed. Narrow or paginate large results before drawing conclusions. Do not search raw layers, which include shadowed files.
+- List the `voices` scope and select direct `voices/*.md` files. Inspect their `applies_to` fields with `rg` before reading matching voices. If none exist, skip voice agents. Report missing or unclear metadata. Pass each voice agent its resolved path and unique safe `voice-<name>` vote ID (`[A-Za-z0-9_.-]+`). If multi-repository document review finds different files for the same name, give each a stable, distinct ID. Run a shared file only once.
+- If lookup or search fails, stop and report the error. Reread after knowledge changes.
+
 ## Pipeline
 
 Read the matching reference under `<plugin-root>/skills/grow/references/` for each step. Pass the plugin root and reference path to each agent.
