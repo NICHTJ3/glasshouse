@@ -60,28 +60,14 @@ Other Grow commands:
 
 ### Knowledge and voices
 
-Landscape resolves Markdown files by relative path. The last matching file wins:
+Add domain knowledge and reviewer voices as Markdown files:
 
-1. Bundled defaults in the Grow skill's `knowledge/` directory.
-2. User-global files in `$XDG_CONFIG_HOME/landscape/knowledge/`, or `~/.config/landscape/knowledge/` if unset or relative.
-3. Repository files in `.landscape/knowledge/`.
+- **Global:** `$XDG_CONFIG_HOME/landscape/knowledge/`, or `~/.config/landscape/knowledge/`.
+- **Repository:** `.landscape/knowledge/`. Commit these files to share them.
 
-For example, add `domains/orders.md` for domain knowledge or `voices/reviewer.md` for a reviewer voice. Copy the bundled `templates/voice.template.md` to start a voice. Commit repository files when sharing them with contributors. Other files remain available from the lower-priority layers.
+Repository files override global files with the same path; both override bundled defaults. For example, add `domains/orders.md` or use the [voice template](landscape/skills/grow/knowledge/templates/voice.template.md) to create `voices/reviewer.md`. Forks can customize bundled knowledge directly.
 
-Customize bundled knowledge and voices in a fork. For a standard installation, use global or repository overrides.
-
-If an earlier Landscape setup ignored all of `.landscape/`, rerun `node <plugin-root>/scripts/landscape.mjs setup <repo>` to allow repository knowledge to be tracked. Migrate any existing ticket named `knowledge` first; that ID is now reserved. Check repository or global Git ignore rules if the files remain ignored.
-
-Agents use scoped lookups to avoid reading unrelated files. These commands list effective domain files and search them:
-
-```sh
-node <plugin-root>/scripts/knowledge.mjs list . domains
-node <plugin-root>/scripts/knowledge.mjs search . domains 'orders|invoices'
-```
-
-Use `-` instead of `.` to exclude repository files. Search uses case-insensitive regular expressions and requires `rg`. Knowledge symlinks are not supported.
-
-If you customized knowledge inside an older plugin installation, copy it to a user-global or repository path before updating. Check the destination first; existing files are not migrated automatically.
+If you customized an older plugin installation, copy your knowledge to a global or repository path before updating.
 
 ## ✂️ Tend
 
