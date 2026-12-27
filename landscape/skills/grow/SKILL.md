@@ -87,7 +87,7 @@ Run the `tend` skill to investigate recurring mistakes or change local rules.
 
 Use the model and effort settings chosen during setup. Apply them through the current runtime when delegating. If they cannot be applied or verified, report that limitation.
 
-Reviewers MUST run on a different model family than the author. Verify the effective families before each round. Reviewers may share a family with one another; select them for their distinct review scopes. If the effective families cannot be verified, stop before the review gate and ask the human to configure them.
+Code reviewers MUST run on a different model family than the builder of the slice. Verify the effective families before each code review round. Reviewers may share a family with one another; select them for their distinct review scopes. If the effective families cannot be verified, stop before the code review gate and ask the human to configure them.
 
 At the first ticket in each session, ask whether the human allows per-task effort adjustments for that session. If approved, start from the configured role and effort. For a routine bounded task, lower effort one step; for unusually difficult or subtle work, raise it one step, up to `xhigh`. Use the ladder in `setup.md`, stay within the model's supported levels, and keep the configured model family. Apply this to the invocation only; do not rewrite saved settings. If the runtime cannot apply the adjustment, use the configured setting and report the limitation. Otherwise use the configured effort unchanged. Use the default context window unless the task needs more.
 
