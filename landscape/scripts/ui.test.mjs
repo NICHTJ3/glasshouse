@@ -1,0 +1,164 @@
+import assert from "node:assert/strict";
+import { spawn, spawnSync } from "node:child_process";
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+
+test("UI and chat share approvals while keeping tickets independent", async (t) => {
+  const root = mkdtempSync(join(tmpdir(), "landscape-ui-"));
+  mkdirSync(join(root, ".landscape", "tend"), { recursive: true });
+  mkdirSync(join(root, ".landscape", "TICKET-1"), { recursive: true });
+  mkdirSync(join(root, ".landscape", "TICKET-2"), { recursive: true });
+  mkdirSync(join(root, ".landscape", "TICKET-1-P1"), { recursive: true });
+  mkdirSync(join(root, ".landscape", "TICKET-1-P2"), { recursive: true });
+  mkdirSync(join(root, ".orion", "OLD-TICKET"), { recursive: true });
+  mkdirSync(join(root, ".gardner", "OLD-TICKET"), { recursive: true });
+  const ticket = join(root, ".landscape", "TICKET-1");
+  const epic = join(root, ".landscape", "TICKET-1-P1");
+  const child = join(root, ".landscape", "TICKET-1-P2");
+  const epicProposal = { parent: "TICKET-1", type: "epic", title: "Export", body: "Add export", provider: "example", remoteParent: null, fields: {} };
+  writeFileSync(join(ticket, "proposals.json"), JSON.stringify(["TICKET-1-P1"]));
+  writeFileSync(join(epic, "proposal.json"), JSON.stringify(epicProposal));
+  writeFileSync(join(epic, "proposals.json"), JSON.stringify(["TICKET-1-P2"]));
+  writeFileSync(join(child, "proposal.json"), JSON.stringify({ parent: "TICKET-1-P1", type: "ticket", title: "Download", body: "Download results", provider: "example", remoteParent: "proposal:TICKET-1-P1", fields: {} }));
+  writeFileSync(join(root, ".landscape", "TICKET-2", "00-ticket.md"), "Second ticket");
+  for (const [file, content] of Object.entries({
+    "00-ticket.md": "Original ticket",
+    "02-prd.md": "PRD",
+    "03-requirements.md": "Requirements",
+    "03b-tickets.md": "Proposed ticket",
+    "checklist.json": "[]",
+    "slices.json": JSON.stringify([{ id: "S1", repo: "repo", base: "main" }]),
+  })) writeFileSync(join(ticket, file), content);
+  mkdirSync(join(ticket, "slices", "S1"), { recursive: true });
+  writeFileSync(join(ticket, "slices", "S1", "04-verification.md"), "Verified");
+  const repo = join(root, "repo");
+  mkdirSync(repo);
+  const git = (...args) => {
+    const result = spawnSync("git", ["-C", repo, "-c", "commit.gpgsign=false", "-c", "user.name=Test", "-c", "user.email=test@example.com", ...args], { encoding: "utf8" });
+    assert.equal(result.status, 0, result.stderr);
+  };
+  git("init", "-b", "main");
+  writeFileSync(join(repo, "file.txt"), "base\n");
+  git("add", "file.txt"); git("commit", "-m", "base");
+  git("switch", "-c", "feature");
+  writeFileSync(join(repo, "file.txt"), "change\n");
+  git("commit", "-am", "change");
+
+  const cli = (...args) => spawnSync(process.execPath, [fileURLToPath(new URL("./approvals.mjs", import.meta.url)), ...args], { cwd: root, encoding: "utf8" });
+  const initial = JSON.parse(cli("state", "TICKET-1").stdout);
+  assert.equal(cli("artifact", "TICKET-1", "ticket", "PASS", initial.artifacts.ticket.fingerprint).status, 0);
+
+  const server = spawn("bun", [fileURLToPath(new URL("./ui.ts", import.meta.url))], {
+    cwd: root,
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  const stopped = new Promise((resolve) => server.once("close", resolve));
+  t.after(async () => {
+    if (server.exitCode === null && server.signalCode === null) server.kill();
+    await stopped;
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  await new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("UI did not start")), 10_000);
+    server.stdout.once("data", () => { clearTimeout(timer); resolve(); });
+    server.once("error", (error) => { clearTimeout(timer); reject(error); });
+    server.once("close", (code) => { clearTimeout(timer); reject(new Error(`UI exited: ${code}`)); });
+  });
+
+  const base = "http://127.0.0.1:4310";
+  for (const [path, contentType] of [["/", "text/html"], ["/ui.css", "text/css"], ["/ui.js", "text/javascript"]]) {
+    const asset = await fetch(`${base}${path}`);
+    assert.equal(asset.status, 200);
+    assert.match(asset.headers.get("content-type"), new RegExp(contentType));
+  }
+  const response = await fetch(`${base}/api/state`);
+  assert.equal(response.status, 200);
+  assert.deepEqual((await response.json()).map((ticket) => ticket.id).sort(), ["TICKET-1", "TICKET-1-P1", "TICKET-1-P2", "TICKET-2"]);
+  const state = async (id = "TICKET-1") => (await (await fetch(`${base}/api/state`)).json()).find((ticket) => ticket.id === id);
+  const post = (path, body) => fetch(`${base}${path}`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ ticket: "TICKET-1", ...body }),
+  });
+  let current = await state();
+  assert.equal((await state("TICKET-1-P1")).board.status, "proposed");
+  assert.equal((await state("TICKET-1-P2")).proposal.parent, "TICKET-1-P1");
+  assert.match(current.artifacts.tickets.content, /Epic: Export/);
+  assert.equal((await post("/api/approve", { artifact: "tickets", fingerprint: current.artifacts.tickets.fingerprint })).status, 200);
+  writeFileSync(join(epic, "proposal.json"), JSON.stringify({ ...epicProposal, body: "Revised export" }));
+  assert.equal((await state()).artifacts.tickets.approved, false);
+  assert.equal((await post("/api/approve", { artifact: "tickets", fingerprint: current.artifacts.tickets.fingerprint })).status, 409);
+  writeFileSync(join(epic, "proposal.json"), JSON.stringify(epicProposal));
+  writeFileSync(join(ticket, "proposals.json"), JSON.stringify(["TICKET-1-P2"]));
+  assert.equal((await state()).artifacts.tickets.fingerprint, null);
+  assert.match((await state()).artifacts.tickets.error, /Invalid proposal/);
+  assert.equal((await state("TICKET-1-P1")).artifacts.ticket.fingerprint, null);
+  writeFileSync(join(ticket, "proposals.json"), JSON.stringify(["TICKET-1-P1"]));
+  assert.equal(current.board.status, "todo");
+  assert.equal((await post("/api/board", { status: "in-progress", expected: "todo" })).status, 200);
+  assert.equal(JSON.parse(cli("state", "TICKET-1").stdout).board.status, "in-progress");
+  assert.equal((await state("TICKET-2")).board.status, "todo");
+  assert.equal(cli("board", "TICKET-1", "review", "in-progress").status, 0);
+  assert.equal((await state()).board.status, "review");
+  assert.equal((await post("/api/board", { status: "done", expected: "in-progress" })).status, 409);
+  assert.equal((await post("/api/board", { status: "invalid", expected: "review" })).status, 400);
+  assert.equal((await post("/api/board", { status: "blocked", expected: "review" })).status, 200);
+  assert.equal((await state()).board.status, "blocked");
+  assert.equal(current.artifacts.ticket.approved, true);
+  assert.equal((await state("TICKET-2")).artifacts.ticket.approved, false);
+  assert.equal(cli("artifact", "TICKET-1", "ticket", "FAIL", "-").status, 0);
+  assert.equal((await state()).artifacts.ticket.approved, false);
+  assert.equal((await post("/api/approve", { artifact: "ticket", fingerprint: current.artifacts.ticket.fingerprint })).status, 200);
+  assert.equal((await state()).artifacts.ticket.approved, true);
+  assert.equal(JSON.parse(cli("state", "TICKET-1").stdout).artifacts.ticket.approved, true);
+  assert.equal((await state("TICKET-2")).artifacts.ticket.approved, false);
+  writeFileSync(join(ticket, "00-ticket.md"), "Changed ticket");
+  assert.equal((await state()).artifacts.ticket.approved, false);
+  assert.equal((await post("/api/approve", { artifact: "ticket", fingerprint: current.artifacts.ticket.fingerprint })).status, 409);
+
+  current = await state();
+  for (const artifact of ["prd", "requirements", "tickets"]) {
+    assert.equal((await post("/api/approve", { artifact, fingerprint: current.artifacts[artifact].fingerprint })).status, 200);
+  }
+  assert.equal((await post("/api/review", { phase: "docs", vote: "PASS", fingerprint: current.docsReview.fingerprint })).status, 200);
+  assert.equal(cli("review", "TICKET-1", "code", "PASS", current.slices[0].review.fingerprint, "S1").status, 0);
+  current = await state();
+  assert.equal(current.docsReview.approved, true);
+  assert.equal(current.slices[0].review.approved, true);
+  assert.equal((await post("/api/thread", { phase: "docs", target: "req|L1", anchor: "Requirements", body: "Clarify this line" })).status, 200);
+  assert.equal((await state()).threads[0].anchor, "Requirements");
+  assert.equal((await post("/api/thread", { phase: "code", sliceId: "S1", target: "file.txt:1", anchor: "+change", body: "Check this change" })).status, 200);
+  assert.equal((await state()).slices[0].threads[0].anchor, "+change");
+  assert.equal((await state()).slices[0].review.approved, false);
+  writeFileSync(join(ticket, "03-requirements.md"), "Changed requirements");
+  writeFileSync(join(ticket, "slices", "S1", "04-verification.md"), "Changed verification");
+  const changed = await state();
+  assert.equal(changed.artifacts.requirements.approved, false);
+  assert.equal(changed.artifacts.prd.approved, true);
+  assert.equal(changed.docsReview.approved, false);
+  assert.equal(changed.slices[0].review.approved, false);
+  assert.equal((await post("/api/review", { phase: "docs", vote: "PASS", fingerprint: current.docsReview.fingerprint })).status, 409);
+  assert.equal((await post("/api/review", { phase: "code", sliceId: "S1", vote: "PASS", fingerprint: current.slices[0].review.fingerprint })).status, 409);
+  assert.notEqual(cli("review", "TICKET-1", "code", "PASS", current.slices[0].review.fingerprint, "S1").status, 0);
+  writeFileSync(join(repo, "file.txt"), "uncommitted change\n");
+  assert.equal((await state()).slices[0].review.fingerprint, null);
+  assert.equal((await post("/api/review", { phase: "code", sliceId: "S1", vote: "PASS", fingerprint: current.slices[0].review.fingerprint })).status, 409);
+  for (const [path, body] of [
+    ["/api/thread", { ticket: "Tend", phase: "docs", target: "x", body: "test" }],
+    ["/api/review", { ticket: "tend", phase: "docs", vote: "PASS" }],
+  ]) {
+    const result = await fetch(`${base}${path}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    assert.equal(result.status, 400);
+  }
+  server.kill();
+  await stopped;
+  assert.equal(JSON.parse(cli("state", "TICKET-1").stdout).artifacts.prd.approved, true);
+});

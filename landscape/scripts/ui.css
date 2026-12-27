@@ -1,0 +1,36 @@
+*{box-sizing:border-box}body{margin:0;background:#0d1117;color:#c9d1d9;font:14px system-ui,sans-serif;min-height:100vh}
+[hidden]{display:none!important}
+#header{padding:24px 28px 18px;border-bottom:1px solid #30363d}#header h1{margin:0;font-size:23px;color:#e6edf3}#header p{color:#8b949e;margin:6px 0 0}
+#nav{display:flex;gap:8px;margin-top:14px}#inbox{max-width:1000px;padding:24px}.inbox-item{width:100%;display:block;text-align:left;margin-bottom:8px;padding:12px}.inbox-item small{display:block;color:#aab3bd;margin-top:4px}
+#board{display:grid;grid-template-columns:repeat(6,minmax(200px,1fr));gap:14px;padding:24px;overflow-x:auto;align-items:start}
+.column{background:#161b22;border:1px solid #30363d;border-radius:10px;min-height:220px;padding:12px}
+.column h2{font-size:14px;margin:0 0 14px;color:#e6edf3}.column h2 span{float:right;color:#8b949e}.column.over{border-color:#3fb950;background:#14251e}
+.card{background:#21262d;border:1px solid #30363d;border-radius:8px;margin-bottom:10px;padding:12px;cursor:grab}
+.card:hover{border-color:#8b949e}.card button.card-open{border:0;background:none;color:#e6edf3;text-align:left;padding:0;width:100%;font-weight:600;line-height:1.4}
+.card .key{display:block;color:#8b949e;font-size:12px;margin-bottom:6px}.card p{color:#8b949e;font-size:12px;margin:10px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.move-controls{display:flex;gap:4px;justify-content:flex-end;opacity:0}.card:hover .move-controls,.card:focus-within .move-controls{opacity:1}.move-controls button{font-size:12px;padding:2px 8px}.empty{color:#8b949e;font-size:12px;padding:8px 0}
+dialog{width:min(1400px,96vw);height:min(940px,94vh);max-width:none;max-height:none;padding:0;background:#0d1117;color:#c9d1d9;border:1px solid #484f58;border-radius:12px}dialog[open]{display:flex;flex-direction:column}
+dialog::backdrop{background:#000b}.modal-head{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid #30363d}.modal-head h2{margin:0;font-size:16px}
+.modal-body{display:flex;flex:1;min-height:0}#main{flex:1;display:flex;flex-direction:column;min-width:0}
+#top{padding:8px 12px;border-bottom:1px solid #30363d;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#content{flex:1;overflow:auto;padding:12px}
+#drawer{width:320px;border-left:1px solid #30363d;padding:10px;overflow:auto}
+button,select,textarea{background:#21262d;color:#c9d1d9;border:1px solid #30363d;border-radius:6px;padding:5px 10px;font:inherit}
+button{cursor:pointer}button.on{background:#315c48}button.pass{background:#238636}button.fail{background:#8c3535}
+button:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid #79c0ff;outline-offset:2px}
+textarea{width:100%;display:block;margin:4px 0}
+pre{margin:0;font:12px ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.sec{border:1px solid #30363d;border-radius:6px;margin-bottom:10px;padding:10px}.sec h4{font-size:13px;margin:0 0 8px;color:#e6edf3}
+.ln{display:flex;font:12px ui-monospace,monospace;white-space:pre-wrap}.ln:hover{background:#161b22}
+.ln .n{width:44px;color:#8b949e;text-align:right;padding:0 6px;border:0;border-radius:0;background:none;font:inherit;cursor:pointer;flex:none;user-select:none}
+.doc-line{display:flex;font:12px ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}.doc-line:hover{background:#161b22}.doc-line.selected{background:#213b30}
+.doc-line .n{width:44px;flex:none;text-align:right;margin-right:8px;padding:0 6px;border:0;border-radius:0;color:#8b949e;background:none;font:inherit}.doc-line .n:hover{color:#e6edf3}
+.add{background:#12261e}.del{background:#2d1517}.hunk{color:#58a6ff;background:#0c2d6b33}
+.file{font-weight:bold;margin:12px 0 4px}.cmt{background:#1c2128;border:1px solid #484f58;padding:6px 8px;margin:6px 0 6px 20px}#drawer .cmt{margin:4px 0}
+.sec button[data-comment]{margin-top:8px;font-size:12px}
+.error{color:#ffa198;margin:6px 0}
+.thread.done{opacity:.55}.msg pre{white-space:pre-wrap;margin:2px 0 6px}.cmt button{font-size:11px;padding:2px 8px}
+.badge{padding:1px 6px;border-radius:10px;font-size:11px}.PASS{background:#238636}.FAIL,.VETO{background:#da3633}.OPINION{background:#9e6a03}
+h3{margin:12px 0 6px}
+@media(max-width:700px){#header{padding:18px}#board{padding:16px;grid-template-columns:repeat(6,230px)}dialog{width:96vw;height:96vh}.modal-body{flex-direction:column}#main{min-height:0}#drawer{width:auto;max-height:32%;border-left:0;border-top:1px solid #30363d}}
+@media(hover:none){.move-controls{opacity:1}}
