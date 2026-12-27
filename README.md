@@ -19,6 +19,26 @@ copilot plugin install landscape@glasshouse
 
 Landscape uses Node.js 18 or newer, Git, and ripgrep. The optional ticket board also uses Bun. Setup checks these tools and asks before installing or upgrading them.
 
+## 🔎 Scout
+
+Scout reviews service reliability across repositories, deployables, regions, and environments. It discovers operational assets, follows product journeys, and produces an audit of observability and operational readiness.
+
+Install Scout separately after adding the marketplace:
+
+```sh
+copilot plugin install scout@glasshouse
+```
+
+Start a review with a service, product, or other boundary:
+
+```text
+/scout:review Review the checkout service in production
+```
+
+Scout investigates the service and its dashboards, alerts, SLOs, runbooks, and deployments. Reviewers work in parallel where useful; an independent reviewer challenges the coverage and findings. Scout stops and asks when it cannot resolve information needed to complete the review. You can steer it during the review.
+
+Scout supports Application Insights and Azure Monitor through a configured read-only integration or the authenticated Azure CLI. It can also inspect accessible repositories and documentation providers. It does not configure infrastructure or operational assets. Review artifacts are written under `.scout/reviews/` in the selected workspace; they may contain sensitive operational information and should not be committed or shared without review.
+
 ## 🌱 Grow
 
 Give Grow a ticket, epic, or idea. It coordinates agents through investigation, planning, implementation, and review. Grow asks for your approval before opening pull requests.
