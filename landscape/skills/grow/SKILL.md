@@ -75,6 +75,7 @@ Follow `references/setup.md` to configure models and reasoning before the first 
   - Stop.
 - `/landscape:grow learn <ticket-id>`: Follow `references/learn.md` to propose knowledge updates. Stop.
 - `/landscape:grow setup`: Follow `references/setup.md` to configure models and reasoning. Configure checks only for a repo the human selects. Stop.
+- `/landscape:grow setup --repo <repo>`: Follow the private repository model overrides section in `references/setup.md`. Stop.
 - `/landscape:tend`: Investigate recurring mistakes and propose durable fixes or approved local checks. Stop.
 
 ## Resume Rule
@@ -85,7 +86,7 @@ Run the `tend` skill to investigate recurring mistakes or change local rules.
 
 ## Agent Settings
 
-Use the model and effort settings chosen during setup. Apply them through the current runtime when delegating. If they cannot be applied or verified, report that limitation.
+Use the global model and effort settings chosen during setup. For an agent working on one identified repository, read its private overrides with `node <plugin-root>/scripts/models.mjs read <repo>` and apply the overrides field by field over the global settings for that invocation. Use global settings for work not scoped to one repository. Resolve overrides separately for each slice's repository, including its builder and reviewers. Do not change global settings to apply a repository override. If an override cannot be read, applied, or verified, report the limitation; do not silently ignore it.
 
 Code reviewers MUST run on a different model family than the builder of the slice. Verify the effective families before each code review round. Reviewers may share a family with one another; select them for their distinct review scopes. If the effective families cannot be verified, stop before the code review gate and ask the human to configure them.
 

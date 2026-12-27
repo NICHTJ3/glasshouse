@@ -1,6 +1,6 @@
 # Landscape Setup
 
-Configure agent models and reasoning once per user. Re-run to change them. Discover repository tools only when a task or the human needs checks.
+Configure global agent models and reasoning once per user. Re-run to change them. Optional private overrides apply to one local repository. Discover repository tools only when a task or the human needs checks.
 
 ## Model and Reasoning Budget
 
@@ -30,6 +30,22 @@ Configure agent models and reasoning once per user. Re-run to change them. Disco
 - For another client, use its supported per-agent settings. If it cannot apply a selection, report that limitation instead of claiming the choice took effect.
 - Confirm the effective settings through the runtime. If they cannot be confirmed, report that verification is pending.
 - If the project has no documented way to verify real behavior, record that gap. During a build, use the verification procedure in `build.md`; obtain approval before adding a permanent harness or installing dependencies.
+
+## Private Repository Model Overrides
+
+Run this section only for `/landscape:grow setup --repo <repo>`. It changes model selections, not Tend checks.
+
+- Resolve `<repo>` to the selected Git repository. Read its overrides with `node <plugin-root>/scripts/models.mjs read <repo>`. The script stores them under `${COPILOT_HOME:-~/.copilot}/landscape/repositories/`, keyed by the local Git common directory. Worktrees share overrides; separate clones do not. The file is private to the user and is not committed.
+- Show the global choices, existing overrides, and resulting per-role model and effort. Ask which fields to change or remove. Missing fields use the global choice. Do not copy global values into the override file.
+- Check requested models and effort levels against the current runtime. Check that the resulting builder and code reviewers use different model families. Obtain approval for the exact resulting settings before writing.
+- Write the complete approved override as JSON on stdin to `node <plugin-root>/scripts/models.mjs write <repo>`. Preserve unrelated existing overrides. To remove an override, omit the field; omit a role with no fields. An empty `agents` object removes all effective overrides for this repository.
+
+```json
+{"version":1,"agents":{"builder":{"model":"<available-model>","effortLevel":"high"}}}
+```
+
+- Overrides are applied per agent invocation, not written to global Copilot settings. Confirm the effective selections when the runtime permits it. If per-invocation selection is unsupported or cannot be verified, report that limitation; do not claim the override took effect.
+- A malformed file or failed read blocks use of the override. Report the error rather than silently falling back to global choices.
 
 ## Optional Credit Limit
 

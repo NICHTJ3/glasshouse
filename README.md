@@ -31,6 +31,14 @@ Run setup before the first ticket to choose the models and reasoning levels for 
 
 Setup proposes role-appropriate models from those available in your runtime. It shows known costs and asks for approval before changing settings. At the first ticket of each session, you can also approve per-task reasoning adjustments. Code reviewers use a different model family from the builder.
 
+Global choices apply across repositories. To change models or effort for one local repository without changing global settings, run:
+
+```text
+/landscape:grow setup --repo <repo>
+```
+
+Overrides are private to your user account. Worktrees of that repository share them; separate clones have their own overrides. Landscape applies them per agent invocation when supported by the runtime.
+
 ### Build
 
 Start Grow with a ticket or an idea:
