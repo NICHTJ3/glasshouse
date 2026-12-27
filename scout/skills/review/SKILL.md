@@ -57,10 +57,12 @@ The human may steer at any time. Record scope and priority changes in `scope.md`
 ## 5. Challenge and reconcile
 
 - Give `scout-challenger` the scope, inventory, evidence, coverage, assignments and draft findings. It independently checks primary sources and challenges the map, claimed coverage, negative results, assumptions, findings, and recommendations. It must not be a reviewer of its own work.
-- Record each challenge and its resolution in `challenges.md`, with evidence. Investigate contradictions and return work to the relevant phase when necessary. Re-run independent challenge on materially changed scope, evidence, or findings.
+- Record each challenge and its resolution in `challenges.md`, with evidence. Investigate contradictions and return work to the relevant phase when necessary. Re-run independent challenge on materially changed scope, evidence, or findings. A new material finding reopens the affected review and challenge gates; mark drafts pending until the challenge is resolved.
 - Gate: all required work and challenges are resolved with evidence. If a necessary fact or contradiction cannot be resolved through available means, stop and ask; do not issue a completed report.
 
 ## 6. Report
+
+Limit every claim of absence to the sources, subscriptions, resource types, and fields actually checked. Describe observed thresholds and limits as observed; do not claim a control can never reject or fail. Before asserting how code handles an error, check how asynchronous errors propagate, for example whether a returned promise is awaited inside the handler.
 
 Write `report.md` with scope and observation period, service and deployment overview, coverage matrix, prioritized findings, evidence and links, impact, actionable suggestions, and any confirmed absent controls. State what was explicitly excluded and any limitations that do not prevent the scoped assessment. Do not claim that a service is healthy merely because no issue was found. Present the report location and a concise summary to the human.
 
