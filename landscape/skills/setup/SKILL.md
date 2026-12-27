@@ -1,10 +1,15 @@
+---
+name: setup
+description: Configure Landscape agent models, reasoning, runtime tools, and repository checks. Use for /landscape:setup or /landscape:grow setup.
+---
+
 # Landscape Setup
 
 Configure global agent models and reasoning once per user. Re-run to change them. Optional private overrides apply to one local repository. Discover repository tools only when a task or the human needs checks.
 
 ## Choose Scope
 
-- When the human runs `/landscape:grow setup`, ask whether to configure global settings or a private repository override.
+- When the human runs `/landscape:setup` or `/landscape:grow setup`, ask whether to configure global settings or a private repository override.
 - For global settings, follow Model and Reasoning Budget and Optional Credit Limit below. Configure checks only when the human selects a repository.
 - For a repository override, offer the current repository when identifiable, or ask the human to select one. Follow Private Repository Model Overrides below, then stop. Do not change global settings or configure Tend checks.
 - Do not ask for a scope during ordinary tickets. Use the existing global settings and any applicable repository overrides.
@@ -83,7 +88,7 @@ Run this section when the human selects a private repository override in setup. 
 
 ## Runtime Dependencies
 
-Run this section before model or repository configuration during `/landscape:grow setup`, and before selected-repository checks if not already checked in the session.
+Run this section before model or repository configuration during setup, and before selected-repository checks if not already checked in the session.
 
 - Run `node --version`, `git --version`, `rg --version`, and `bun --version` separately. Report each version or failure. Node.js 18 or newer and Git support the core workflow; ripgrep supports targeted searches; Bun runs the optional UI.
 - For each missing, unusable, or unsupported tool, explain the affected features. Check the operating system and available package managers; propose an exact install or upgrade command and its scope. Ask for approval before each command. Do not execute downloaded install scripts.

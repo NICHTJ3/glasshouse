@@ -58,7 +58,7 @@ Give Grow a ticket, epic, or idea. It coordinates agents through investigation, 
 Run setup before the first ticket to choose the models and reasoning levels for Grow's agents:
 
 ```text
-/landscape:grow setup
+/landscape:setup
 ```
 
 Setup asks whether to configure global choices or a private repository override. It proposes available models, shows known costs, and asks for approval before saving changes. Code reviewers use a different model family from the builder.

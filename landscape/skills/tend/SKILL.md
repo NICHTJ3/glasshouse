@@ -25,7 +25,7 @@ Tend finds recurring mistakes and proposes changes to the environment that preve
 
 ## Plan and Approval
 
-- Before writing a report, follow the selected-repository checks section in `<plugin-root>/skills/grow/references/setup.md` if Tend is not set up. If the human declines setup, present the report without writing local state.
+- Before writing a report, follow the selected-repository checks section in `<plugin-root>/skills/setup/SKILL.md` if Tend is not set up. If the human declines setup, present the report without writing local state.
 - Write a report under `.landscape/tend/reports/` in the repository. Include sources, observed patterns, counts, proposed fixes, prototype results, tradeoffs, verification steps, and remaining uncertainties.
 - Present a prioritized plan with scope, affected files, and risks. Distinguish a prototype from a completed fix.
 - Stop for human approval before changing repository files or enabling a rule. If the human approves implementation, use Landscape's existing workflow and execute only the approved scope.

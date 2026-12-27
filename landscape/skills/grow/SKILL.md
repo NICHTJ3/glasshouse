@@ -37,7 +37,7 @@ Read the matching reference under `<plugin-root>/skills/grow/references/` for ea
 | 5a. Build and verify | `build.md` | builder | all tiers |
 | 5b. Code review swarm | `review.md` (code) | board-*, voice | all tiers |
 | 5c–6. Human gate, PR, cleanup | `ship.md` | packager or orchestrator | all tiers |
-| Model setup | `setup.md` | orchestrator | before first ticket |
+| Model setup | `setup` skill | orchestrator | before first ticket |
 | Recurring corrections and checks | `tend` skill | orchestrator and plugin hook | on request and after setup |
 
 ## Input
@@ -70,7 +70,7 @@ Accept a ticket, an epic, or an idea.
 - New UI feedback, reopened threads, and FAIL votes move Review to In progress. For chat feedback, record FAIL as described above. Address the feedback and run `ready` again when the work is ready. Do not move Blocked or Done automatically.
 - Board moves are progress indicators, not approvals or permission to ship. Never skip a gate because a card was moved.
 
-Configure global models and reasoning through `/landscape:grow setup` before the first ticket. After recon identifies the affected repos, follow the selected-repository checks section of `references/setup.md` for each repo before building.
+Configure global models and reasoning through `/landscape:setup` before the first ticket. After recon identifies the affected repos, follow the selected-repository checks section of `<plugin-root>/skills/setup/SKILL.md` for each repo before building.
 
 ## Commands
 
@@ -83,7 +83,7 @@ Configure global models and reasoning through `/landscape:grow setup` before the
   - Delete `.landscape/<ticket-id>/`.
   - Stop.
 - `/landscape:grow learn <ticket-id>`: Follow `references/learn.md` to propose knowledge updates. Stop.
-- `/landscape:grow setup`: Ask whether to configure global settings or a private repository override, then follow `references/setup.md`. Stop.
+- `/landscape:grow setup`: Alias for `/landscape:setup`. Follow `<plugin-root>/skills/setup/SKILL.md`. Stop.
 - `/landscape:tend`: Investigate recurring mistakes and propose durable fixes or approved local checks. Stop.
 
 ## Resume Rule
@@ -114,7 +114,7 @@ Use global model settings for work not scoped to one repository. For repository-
 
 Code reviewers MUST run on a different model family than the builder of the slice. Verify the effective families before each code review round. Reviewers may share a family with one another; select them for their distinct review scopes. If the effective families cannot be verified, stop before the code review gate and ask the human to configure them.
 
-At the first ticket in each session, ask whether the human allows per-task effort adjustments. If approved, lower the configured effort one step for routine work or raise it one step for unusually difficult work. Use the ladder in `setup.md`, stay within supported levels and at or below `xhigh`, and keep the model family. Adjust invocations only, not saved settings. If unsupported, use the configured effort and report the limitation. Use the default context window unless the task needs more.
+At the first ticket in each session, ask whether the human allows per-task effort adjustments. If approved, lower the configured effort one step for routine work or raise it one step for unusually difficult work. Use the ladder in the `setup` skill, stay within supported levels and at or below `xhigh`, and keep the model family. Adjust invocations only, not saved settings. If unsupported, use the configured effort and report the limitation. Use the default context window unless the task needs more.
 
 ## Work Allocation
 
