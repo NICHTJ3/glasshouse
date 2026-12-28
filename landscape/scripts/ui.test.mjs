@@ -299,7 +299,7 @@ test("navigation URLs restore workspace, ticket, and tab across reload and histo
   assert.equal(missing.document.querySelectorAll(".card-open").length, 2);
 });
 
-test("changed files can be collapsed and reviewed until their diff changes", { skip: !supportsDomTest }, async (t) => {
+test("changed files start expanded and only reviewed marking collapses them", { skip: !supportsDomTest }, async (t) => {
   const { JSDOM } = await import("jsdom");
   const read = (file) => readFileSync(new URL(file, import.meta.url), "utf8");
   const dom = new JSDOM(read("./ui.html"), { url: "http://localhost/", runScripts: "outside-only" });
@@ -363,14 +363,21 @@ test("changed files can be collapsed and reviewed until their diff changes", { s
   document.querySelector("#approve-ship").click();
   await wait();
   assert.deepEqual(shipRequests[0],{ticket:"TICKET-1",sliceId:"S1",phase:"code",reviewFingerprint:"review-fingerprint",shipFingerprint:"ship-fingerprint"});
-  const first = document.querySelector("#diff-file-0"), generated = document.querySelector("#diff-file-1");
-  assert.equal(first.open, true);
-  assert.equal(generated.open, false);
-  first.open = false;
-  first.dispatchEvent(new window.Event("toggle"));
-  document.querySelector('[data-review-file="0"]').click();
+  const shown = () => Array.from(document.querySelectorAll(".diff-body"), (body) => !body.hidden);
+  const pressed = () => document.querySelector('[data-review-file="0"]').getAttribute("aria-pressed");
+  const mark = () => document.querySelector('[data-review-file="0"]').click();
+  assert.deepEqual(shown(), [true, true]);
+  assert.equal(document.querySelector(".file-diffs details, .file-diffs summary"), null);
+  mark();
+  assert.deepEqual(shown(), [false, true]);
   await wait();
-  assert.equal(document.querySelector('[data-review-file="0"]').getAttribute("aria-pressed"), "true");
+  assert.equal(pressed(), "true");
+  mark();
+  assert.deepEqual(shown(), [true, true]);
+  await wait();
+  assert.equal(pressed(), "false");
+  mark();
+  await wait();
   assert.match(document.querySelector("#review-progress").textContent, /1 of 2/);
   const filter = document.querySelector("#file-filter");
   filter.value = "unreviewed";
@@ -380,21 +387,30 @@ test("changed files can be collapsed and reviewed until their diff changes", { s
   filter.value = "all";
   filter.dispatchEvent(new window.Event("change", { bubbles: true }));
   window.eval("renderContent()");
+  // A reviewed file stays collapsed on a new render, before the asynchronous check ends.
+  assert.deepEqual(shown(), [false, true]);
+  assert.equal(pressed(), "true");
   await wait();
-  assert.equal(document.querySelector("#diff-file-0").open, false);
-  assert.equal(document.querySelector('[data-review-file="0"]').getAttribute("aria-pressed"), "true");
+  document.querySelector('[data-jump-file="0"]').click();
+  assert.deepEqual(shown(), [false, true]);
   slice.diff = slice.diff.replace("diff --git a/src.txt b/src.txt\n", "diff --git a/src.txt b/src.txt\nindex 1111111..2222222 100644\n");
   await window.eval("poll()");
   await wait();
-  assert.equal(document.querySelector('[data-review-file="0"]').getAttribute("aria-pressed"), "false");
-  document.querySelector('[data-review-file="0"]').click();
+  assert.equal(pressed(), "false");
+  assert.deepEqual(shown(), [true, true]);
+  mark();
   await wait();
   slice.diff = slice.diff.replace("+new", "+changed again");
   await window.eval("poll()");
   await wait();
-  assert.equal(document.querySelector('[data-review-file="0"]').getAttribute("aria-pressed"), "false");
-  document.querySelector('[data-jump-file="1"]').click();
-  assert.equal(document.querySelector("#diff-file-1").open, true);
+  assert.equal(pressed(), "false");
+  assert.deepEqual(shown(), [true, true]);
+  slice.dirty = true;
+  slice.review = { fingerprint: null, blocker: "Commit changes before approving the review." };
+  await window.eval("poll()");
+  await wait();
+  assert.match(document.querySelector("#content .notice").textContent, /uncommitted changes/);
+  assert.equal(document.querySelector("#approve-ship").disabled, true);
 });
 
 test("board indicators and pending writes reflect server outcomes", { skip: !supportsDomTest }, async (t) => {
@@ -876,7 +892,8 @@ async function reviewableWork(t) {
 
 test("work item feedback keeps earlier code review and shipping approvals invalid", async (t) => {
   const { url, approvals } = await reviewableWork(t);
-  const post = (body) => fetch(`${url}/api/thread`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ticket: "TICKET-1", phase: "docs", ...body }) });
+  // The synchronous approval calls block this process. A kept-alive socket can then be closed before reuse.
+  const post = (body) => fetch(`${url}/api/thread`, { method: "POST", headers: { "content-type": "application/json", connection: "close" }, body: JSON.stringify({ ticket: "TICKET-1", phase: "docs", ...body }) });
   const current = () => approvals.ticketState("TICKET-1");
   const approved = () => { const [{ review, ship }] = current().slices; return { review: review.approved, ship: ship.approved }; };
   approvals.readyForReview("TICKET-1", "S1");

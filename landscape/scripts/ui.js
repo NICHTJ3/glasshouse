@@ -1,5 +1,6 @@
 let S=[],tk=null,sl=null,tab=-1,drafts={},docModes={},editing=null,selection=null,dragging=false,keyboardDrag=null,initialized=false,view="board",pollPromise=null,pendingPoll=false,boardQuery="",fileFilter="all",fileQuery="";
-const fileOpen=new Map();
+// SHA-256 by patch text. A new render can then show reviewed files collapsed at once.
+const fileFingerprints=new Map();
 const pendingWrites=new Map(),pendingMoves=new Map();
 const TABS=["Work brief","PRD","Engineering design","Proposed work","Work review","Verification"];
 const ROUTE_TABS=["brief","prd","design","proposed","review","verification"];
@@ -317,7 +318,19 @@ const generatedFile=path=>/(^|\/)(vendor\/|package-lock\.json$|yarn\.lock$|pnpm-
 async function fileFingerprint(file){
   const bytes=new TextEncoder().encode(file.patch);
   const hash=await crypto.subtle.digest("SHA-256",bytes);
-  return Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,"0")).join("");
+  const fingerprint=Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,"0")).join("");
+  fileFingerprints.set(file.patch,fingerprint);
+  return fingerprint;
+}
+function knownReviewed(file){
+  const fingerprint=fileFingerprints.get(file.patch);
+  try{return !!fingerprint&&localStorage.getItem(reviewedKey(file.path))===fingerprint}catch{return false}
+}
+// Reviewed marking is the only control that collapses or expands a file.
+function showReviewed(button,reviewed){
+  button.setAttribute("aria-pressed",String(reviewed));
+  button.textContent=reviewed?"Reviewed":"Mark reviewed";
+  button.closest(".diff-file").querySelector(".diff-body").hidden=reviewed;
 }
 async function updateReviewedMarkers(s){
   const files=diffFiles(s),scope=JSON.stringify([tk,sl]);
@@ -329,8 +342,7 @@ async function updateReviewedMarkers(s){
       if(!button.isConnected||scope!==JSON.stringify([tk,sl]))return;
       const reviewed=localStorage.getItem(reviewedKey(file.path))===fingerprint;
       button.dataset.fingerprint=fingerprint;
-      button.setAttribute("aria-pressed",String(reviewed));
-      button.textContent=reviewed?"Reviewed":"Mark reviewed";
+      showReviewed(button,reviewed);
       button.disabled=false;
     }catch{if(button.isConnected){button.textContent="Review status unavailable";button.disabled=true}}
   }));
@@ -341,12 +353,12 @@ async function updateReviewedMarkers(s){
 }
 function applyFileFilters(){
   const query=fileQuery.toLowerCase();
-  document.querySelectorAll(".diff-file").forEach(detail=>{
-    const reviewed=detail.querySelector("[data-review-file]")?.getAttribute("aria-pressed")==="true";
-    const generated=generatedFile(detail.dataset.filePath);
-    const visible=detail.dataset.filePath.toLowerCase().includes(query)&&(fileFilter==="all"||(fileFilter==="generated"&&generated)||(fileFilter==="source"&&!generated)||(fileFilter==="unreviewed"&&!reviewed));
-    detail.hidden=!visible;
-    const link=document.querySelector('[data-jump-file="'+detail.id.slice("diff-file-".length)+'"]');if(link)link.hidden=!visible;
+  document.querySelectorAll(".diff-file").forEach(section=>{
+    const reviewed=section.querySelector("[data-review-file]")?.getAttribute("aria-pressed")==="true";
+    const generated=generatedFile(section.dataset.filePath);
+    const visible=section.dataset.filePath.toLowerCase().includes(query)&&(fileFilter==="all"||(fileFilter==="generated"&&generated)||(fileFilter==="source"&&!generated)||(fileFilter==="unreviewed"&&!reviewed));
+    section.hidden=!visible;
+    const link=document.querySelector('[data-jump-file="'+section.id.slice("diff-file-".length)+'"]');if(link)link.hidden=!visible;
   });
 }
 function diffHtml(s){
@@ -361,15 +373,16 @@ function diffHtml(s){
     '<div class="review-layout"><nav class="file-nav" aria-label="Changed files"><h4>Changed files</h4><label for="file-search">Find a file</label><input id="file-search" type="search" placeholder="Filter files" value="'+esc(fileQuery)+'"><label for="file-filter">Show</label><select id="file-filter">'+[["all","All files"],["source","Source and tests"],["generated","Generated"],["unreviewed","Not reviewed"]].map(([value,label])=>'<option value="'+value+'"'+(fileFilter===value?" selected":"")+'>'+label+'</option>').join("")+'</select>'+
     files.map((file,i)=>'<button data-jump-file="'+i+'" title="'+esc(file.path)+'">'+esc(file.path)+(generatedFile(file.path)?'<small>Generated</small>':"")+"</button>").join("")+'</nav><div class="file-diffs">';
   files.forEach((file,i)=>{
-    const open=fileOpen.get(fileKey(file.path))??(i===0&&!generatedFile(file.path));
-    out+='<details class="diff-file" data-file-path="'+esc(file.path)+'" data-file-key="'+esc(fileKey(file.path))+'" id="diff-file-'+i+'"'+(open?" open":"")+'><summary><span>'+esc(file.path)+'</span>'+(generatedFile(file.path)?'<small>Generated</small>':"")+'</summary><button class="review-file" data-review-file="'+i+'" aria-pressed="false" disabled>Checking…</button><div class="diff-body">';
+    const reviewed=knownReviewed(file),fingerprint=fileFingerprints.get(file.patch);
+    out+='<section class="diff-file" data-file-path="'+esc(file.path)+'" id="diff-file-'+i+'"><div class="diff-file-header"><h4>'+esc(file.path)+'</h4>'+(generatedFile(file.path)?'<small>Generated</small>':"")+
+      '<button class="review-file" data-review-file="'+i+'" aria-pressed="'+reviewed+'"'+(fingerprint?' data-fingerprint="'+fingerprint+'">'+(reviewed?"Reviewed":"Mark reviewed"):' disabled>Checking…')+'</button></div><div class="diff-body"'+(reviewed?" hidden":"")+'>';
     if(!file.lines.length)out+='<p class="diff-empty">File contents are not shown in this diff.</p>';
     for(const l of file.lines){
       if(l.kind==="hunk"){out+='<div class="ln hunk">'+esc(l.text)+"</div>";continue}
       out+='<div class="ln '+l.cls+'"><button class="n" data-ref="'+esc(l.ref)+'" data-anchor="'+esc(l.text)+'" aria-label="Comment on '+esc(l.ref)+'">'+l.num+"</button><span>"+esc(l.text)+"</span></div>"+threadsAt(l.ref,l.text);
       if(editing?.ref===l.ref)out+='<div class="inline-composer"><textarea rows="2" id="ed" aria-label="Code line comment" data-ref="'+esc(l.ref)+'" placeholder="Write your feedback...">'+esc(drafts[draftKey(l.ref)]||"")+'</textarea><button class="primary" data-send-inline="code"'+writeAttrs(inlineKind(),"send")+'>Post line comment</button></div>';
     }
-    out+="</div></details>";
+    out+="</div></section>";
   });
   return out+"</div></div>";
 }
@@ -425,24 +438,25 @@ async function sendInlineComment(t){
 }
 document.addEventListener("selectionchange",()=>{if(!["INPUT","TEXTAREA","SELECT"].includes(document.activeElement?.tagName)&&window.getSelection()?.isCollapsed)poll()});
 document.addEventListener("focusout",e=>{if(["INPUT","TEXTAREA","SELECT"].includes(e.target.tagName))poll()});
-document.addEventListener("toggle",e=>{
-  if(e.target.matches?.(".diff-file"))fileOpen.set(e.target.dataset.fileKey,e.target.open);
-},true);
 document.addEventListener("click",e=>{
   const t=e.target.closest?.("button")||e.target;
   const inbox=t.closest?.("[data-inbox-ticket]"),open=t.closest?.("[data-t]");
-  if(inbox){tk=inbox.dataset.inboxTicket;$("#modal-status").textContent="";$("#modal-error").textContent="";sl=inbox.dataset.inboxSlice||cur().slices[0]?.id||null;tab=+inbox.dataset.inboxTab;editing=null;selection=null;const focus=inbox.dataset.inboxFocus;if(focus?.startsWith("thread-")){const h=cur().threads.find(x=>x.id===focus.slice(7));if(h)docModes[JSON.stringify([tk,h.target.split("|")[0]])]="source"}render();if(!$("#detail").open)$("#detail").showModal();saveRoute();if(focus)(document.getElementById(focus)||document.getElementById("drawer-"+focus))?.scrollIntoView({block:"center"})}
+  if(inbox){tk=inbox.dataset.inboxTicket;$("#modal-status").textContent="";$("#modal-error").textContent="";sl=inbox.dataset.inboxSlice||cur().slices[0]?.id||null;tab=+inbox.dataset.inboxTab;editing=null;selection=null;const focus=inbox.dataset.inboxFocus;if(focus?.startsWith("thread-")){const h=cur().threads.find(x=>x.id===focus.slice(7));if(h)docModes[JSON.stringify([tk,h.target.split("|")[0]])]="source"}render();if(!$("#detail").open)$("#detail").showModal();saveRoute();if(focus){const el=document.getElementById(focus);(el&&!el.closest(".diff-body[hidden]")?el:document.getElementById("drawer-"+focus))?.scrollIntoView({block:"center"})}}
   else if(open){tk=open.dataset.t;$("#modal-status").textContent="";$("#modal-error").textContent="";sl=cur().slices[0]?.id??null;tab=-1;editing=null;selection=null;render();if(!$("#detail").open)$("#detail").showModal();saveRoute()}
   else if(t.dataset.view){view=t.dataset.view;renderInbox();saveRoute()}
   else if(t.id==="close")$("#detail").close();
   else if(t.id==="theme"||t.hasAttribute("data-theme-toggle")){const dark=document.documentElement.dataset.theme!=="dark";setTheme(dark?"dark":"light");try{localStorage.setItem("landscape.theme",dark?"dark":"light")}catch{}}
   else if(t.dataset.tab){tab=+t.dataset.tab;editing=null;selection=null;render();saveRoute()}
-  else if(t.dataset.jumpFile!==undefined){const detail=document.getElementById("diff-file-"+t.dataset.jumpFile);if(detail){detail.open=true;fileOpen.set(fileKey(detail.dataset.filePath),true);detail.scrollIntoView({block:"start"})}}
+  else if(t.dataset.jumpFile!==undefined)document.getElementById("diff-file-"+t.dataset.jumpFile)?.scrollIntoView({block:"start"});
   else if(t.dataset.reviewFile!==undefined){
     const file=diffFiles(curSlice())[+t.dataset.reviewFile];
     if(file&&t.dataset.fingerprint)try{
-      if(t.getAttribute("aria-pressed")==="true")localStorage.removeItem(reviewedKey(file.path));
-      else localStorage.setItem(reviewedKey(file.path),t.dataset.fingerprint);
+      const reviewed=t.getAttribute("aria-pressed")!=="true";
+      if(reviewed)localStorage.setItem(reviewedKey(file.path),t.dataset.fingerprint);
+      else localStorage.removeItem(reviewedKey(file.path));
+      showReviewed(t,reviewed);
+      // Keep the header in view when a reader collapses a file from far down it.
+      t.closest(".diff-file").scrollIntoView({block:"nearest"});
       updateReviewedMarkers(curSlice());
     }catch{$("#modal-error").textContent="Review status could not be saved in this browser."}
   }
@@ -458,7 +472,7 @@ document.addEventListener("click",e=>{
     if(e.shiftKey&&old&&drafts[old]&&!drafts[key]){drafts[key]=drafts[old];delete drafts[old]}
     selection=next;renderContent();$("[data-active-comment]")?.focus()
   }
-  else if(t.dataset.ref!==undefined&&t.classList.contains("n")){const detail=t.closest(".diff-file");if(detail)fileOpen.set(fileKey(detail.dataset.filePath),true);editing={ref:t.dataset.ref,anchor:t.dataset.anchor};renderContent();$("#ed")?.focus()}
+  else if(t.dataset.ref!==undefined&&t.classList.contains("n")){editing={ref:t.dataset.ref,anchor:t.dataset.anchor};renderContent();$("#ed")?.focus()}
   else if(t.dataset.res)post("/api/thread",{threadId:t.dataset.res,resolved:t.dataset.to==="1",...threadScope(t.dataset.res)},"thread:"+t.dataset.res,"resolve","Saving…");
   else if(t.dataset.approve){const key=t.dataset.approve;post("/api/approve",{artifact:key,fingerprint:cur().artifacts[key].fingerprint},"artifact:"+key,"approve","Saving approval…")}
   else if(t.dataset.reject)post("/api/approve",{artifact:t.dataset.reject,vote:"FAIL"},"artifact:"+t.dataset.reject,"reject","Saving…");
