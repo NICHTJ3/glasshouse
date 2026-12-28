@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { createApprovals } from "./approvals.mjs";
 import { isLocalRequest } from "./ui-origin.mjs";
 
 test("UI accepts local requests on the listening port and rejects others", () => {
@@ -820,6 +821,135 @@ test("UI and chat share approvals while keeping tickets independent", async (t) 
   server.kill();
   await stopped;
   assert.equal(JSON.parse(cli("state", "TICKET-1").stdout).artifacts.prd.approved, true);
+});
+
+// A work item with one committed slice, a PR draft, and a running UI.
+async function reviewableWork(t) {
+  const root = mkdtempSync(join(tmpdir(), "landscape-feedback-"));
+  const base = join(root, ".landscape", "TICKET-1"), slice = join(base, "slices", "S1"), repo = join(root, "repo");
+  mkdirSync(slice, { recursive: true });
+  mkdirSync(repo);
+  const git = (...args) => {
+    const result = spawnSync("git", ["-C", repo, "-c", "commit.gpgsign=false", "-c", "user.name=Test", "-c", "user.email=test@example.com", ...args], { encoding: "utf8" });
+    assert.equal(result.status, 0, result.stderr);
+  };
+  git("init", "-b", "main");
+  git("remote", "add", "origin", "https://example.invalid/repo.git");
+  writeFileSync(join(repo, "file.txt"), "base\n");
+  git("add", "file.txt"); git("commit", "-m", "base");
+  git("switch", "-c", "feature");
+  writeFileSync(join(repo, "file.txt"), "change\n");
+  git("commit", "-am", "change");
+  for (const [file, content] of Object.entries({
+    "00-ticket.md": "Ticket",
+    "02-prd.md": "PRD",
+    "03-requirements.md": "Requirements",
+    "checklist.json": JSON.stringify([{ sliceId: "S1", item: "Verify", status: "PASS" }]),
+    "slices.json": JSON.stringify([{ id: "S1", repo: "repo", branch: "feature", base: "main" }]),
+    "slices/S1/04-verification.md": "Verified",
+    "slices/S1/05-pr.json": JSON.stringify({ title: "Test change", body: "A test change.", draft: true }),
+  })) writeFileSync(join(base, file), content);
+  const server = spawn(bunPath(), [fileURLToPath(new URL("./ui.ts", import.meta.url))], {
+    cwd: root,
+    env: { ...process.env, LANDSCAPE_UI_PORT: "0", LANDSCAPE_WORKSPACES_DIR: join(root, "workspaces") },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  const stopped = new Promise((resolve) => server.once("close", resolve));
+  t.after(async () => {
+    if (server.exitCode === null && server.signalCode === null) server.kill();
+    await stopped;
+    rmSync(root, { recursive: true, force: true });
+  });
+  const url = await new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("UI did not start")), 10_000);
+    server.stdout.once("data", (data) => {
+      clearTimeout(timer);
+      const match = data.toString().match(/http:\/\/localhost:(\d+)/);
+      if (!match) return reject(new Error(`Unexpected UI startup output: ${data}`));
+      resolve(`http://127.0.0.1:${match[1]}`);
+    });
+    server.once("error", (error) => { clearTimeout(timer); reject(error); });
+    server.once("close", (code) => { clearTimeout(timer); reject(new Error(`UI exited: ${code}`)); });
+  });
+  return { base, slice, url, approvals: createApprovals(root) };
+}
+
+test("work item feedback keeps earlier code review and shipping approvals invalid", async (t) => {
+  const { url, approvals } = await reviewableWork(t);
+  const post = (body) => fetch(`${url}/api/thread`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ticket: "TICKET-1", phase: "docs", ...body }) });
+  const current = () => approvals.ticketState("TICKET-1");
+  const approved = () => { const [{ review, ship }] = current().slices; return { review: review.approved, ship: ship.approved }; };
+  approvals.readyForReview("TICKET-1", "S1");
+  for (const feedback of [{ target: "work|general" }, { target: "req|L1", anchor: "Requirements" }]) {
+    const [{ review, ship }] = current().slices;
+    const reuse = () => approvals.saveReviewAndShip("TICKET-1", "S1", review.fingerprint, ship.candidateFingerprint);
+    reuse();
+    assert.deepEqual(approved(), { review: true, ship: true });
+    const response = await post({ ...feedback, body: "Please revise" });
+    assert.equal(response.status, 200);
+    const { id } = await response.json();
+    assert.equal(current().board.status, "in-progress");
+    approvals.readyForReview("TICKET-1", "S1");
+    assert.equal(current().board.status, "review");
+    assert.deepEqual(approved(), { review: false, ship: false }, feedback.target);
+    assert.throws(reuse, /missing or changed/);
+    assert.throws(() => approvals.saveShipApproval("TICKET-1", "S1", ship.candidateFingerprint), /missing or changed/);
+    const setResolved = async (resolved) => assert.equal((await post({ threadId: id, resolved })).status, 200);
+    // An approval given while this conversation is open must not return after Resolve and Reopen.
+    const [now] = current().slices;
+    approvals.saveReviewAndShip("TICKET-1", "S1", now.review.fingerprint, now.ship.candidateFingerprint);
+    await setResolved(true);
+    assert.deepEqual(approved(), { review: false, ship: false }, feedback.target);
+    await setResolved(false);
+    approvals.readyForReview("TICKET-1", "S1");
+    assert.deepEqual(approved(), { review: false, ship: false }, feedback.target);
+    await setResolved(true);
+  }
+});
+
+test("resolved conversations stay visible and Reopen returns Review work to In progress", { skip: !supportsDomTest }, async (t) => {
+  const { JSDOM } = await import("jsdom");
+  const read = (file) => readFileSync(new URL(file, import.meta.url), "utf8");
+  const { base, slice, url, approvals } = await reviewableWork(t);
+  const resolved = (id, target) => ({ id, target, status: "resolved", messages: [{ role: "human", author: "human", body: id, at: "today" }] });
+  writeFileSync(join(base, "threads.json"), JSON.stringify([resolved("work", "work|general"), resolved("product", "prd|general")]));
+  writeFileSync(join(slice, "threads.json"), JSON.stringify([resolved("code", "slice"), resolved("moved", "file.txt:9")]));
+  approvals.readyForReview("TICKET-1", "S1");
+  const dom = new JSDOM(read("./ui.html"), { url: "http://localhost/", runScripts: "outside-only" });
+  t.after(() => dom.window.close());
+  const { window } = dom, { document } = window;
+  window.TextEncoder = TextEncoder;
+  Object.defineProperty(window.crypto, "subtle", { value: webcrypto.subtle });
+  window.setInterval = () => 0;
+  window.HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  window.fetch = (path, options) => fetch(url + path, options);
+  for (const file of ["./vendor/marked.js", "./vendor/purify.min.js", "./ui.js"]) window.eval(read(file));
+  const until = async (condition) => {
+    const deadline = Date.now() + 10_000;
+    while (!condition()) {
+      assert.ok(Date.now() < deadline, `Timed out: ${condition}`);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+  };
+  const button = (thread) => document.querySelector(`${thread} [data-res]:not([disabled])`);
+  const board = () => approvals.ticketState("TICKET-1").board.status;
+  await until(() => document.querySelector(".card-open"));
+  document.querySelector(".card-open").click();
+  for (const id of ["work", "product", "code", "moved"]) assert.equal(button(`#drawer-thread-${id}`)?.textContent, "Reopen", id);
+  assert.equal(button("#content #thread-work")?.textContent, "Reopen");
+  button("#content #thread-work").click();
+  await until(() => button("#content #thread-work")?.textContent === "Resolve");
+  assert.equal(board(), "in-progress");
+  button("#drawer-thread-work").click();
+  await until(() => button("#drawer-thread-work")?.textContent === "Reopen");
+  approvals.readyForReview("TICKET-1", "S1");
+  document.querySelector('[data-tab="4"]').click();
+  assert.equal(button("#content #thread-code")?.textContent, "Reopen");
+  button("#content #thread-code").click();
+  await until(() => button("#content #thread-code")?.textContent === "Resolve");
+  assert.equal(board(), "in-progress");
+  document.querySelector('[data-tab="1"]').click();
+  assert.equal(button("#content #thread-product")?.textContent, "Reopen");
 });
 
 test("global UI routes duplicate ticket IDs to their registered workspaces", async (t) => {

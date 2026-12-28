@@ -184,9 +184,11 @@ function renderDrawer(){
   const s=curSlice();
   const review=isCode()?s?.review:t.docsReview;
   const vs=isCode()?(s?.votes||[]):t.votes;
-  const open=threads().filter(h=>h.status!=="resolved");
+  const open=threads().filter(h=>h.status!=="resolved"),resolved=threads().filter(h=>h.status==="resolved");
+  const conversations=list=>list.map(h=>'<div class="thread-heading">'+esc(targetLabel(h.target))+'</div>'+threadHtml(h,"drawer-")).join("");
   $("#drawer").innerHTML='<span class="eyebrow">REVIEW & CONVERSATION</span><h3>Conversation</h3><p class="muted">A Grow session can monitor feedback. Replies arrive when the agent is available.</p><label for="general-comment">Message '+(tab===-1?"about this work item":isCode()?"about this work":"about this document")+'</label><textarea id="general-comment" rows="4" placeholder="Ask a question or leave feedback">'+esc(drafts[draftKey("general:"+tab)]||"")+'</textarea><button class="primary" id="send-comment"'+writeAttrs(generalKind(),"send")+'>Post message</button><small class="composer-hint">Ctrl+Enter to send</small><h3>Conversations <span class="count">'+open.length+'</span></h3>'+
-    (open.length?open.map(h=>'<div class="thread-heading">'+esc(targetLabel(h.target))+'</div>'+threadHtml(h,"drawer-")).join(""):'<div class="conversation-empty">No feedback yet.<br>Start the conversation above.</div>')+
+    (open.length?conversations(open):'<div class="conversation-empty">'+(resolved.length?"No open conversations.":"No feedback yet.<br>Start the conversation above.")+'</div>')+
+    (resolved.length?'<h3>Resolved <span class="count">'+resolved.length+'</span></h3>'+conversations(resolved):"")+
     (tab<1?"":"<h3>Open feedback ("+humanBlockers().length+")</h3><small>Request changes includes this feedback.</small>"+
     "<h3>Review votes</h3>"+vs.map(v=>'<div class="sec"><b>'+esc(v.reviewer)+'</b> <span class="badge '+esc(v.vote||v.verdict)+'">'+esc(v.vote||v.verdict||"Unknown")+"</span>"+
       (v.opinions||[]).map(o=>"<div>• "+esc(typeof o==="string"?o:JSON.stringify(o))+"</div>").join("")+
@@ -205,6 +207,10 @@ function threadHtml(h,prefix=""){
     '<button data-res="'+esc(h.id)+'" data-to="'+(res?"0":"1")+'"'+writeAttrs("thread:"+h.id,"resolve")+'>'+(res?"Reopen":"Resolve")+"</button></div>";
 }
 const threadsAt=(target,anchor)=>threads().filter(h=>h.target===target&&(h.anchor===undefined||h.anchor===anchor)).map(h=>threadHtml(h)).join("");
+function generalThreads(...targets){
+  const html=targets.map(target=>threadsAt(target)).join("");
+  return html&&'<section class="general-threads"><h3>General conversation</h3>'+html+"</section>";
+}
 function targetLabel(target){
   const m=target.match(/^([^|]+)\|L(\d+)(?:-L(\d+))?$/);
   const names={work:"Work item",ticket:"Work brief",ctx:"Context",prd:"PRD",req:"Engineering design",tix:"Proposed work"};
@@ -260,9 +266,9 @@ function renderContent(){
   const s=curSlice();
   if(tab===-1)c.innerHTML=overviewHtml(t,s);
   else if(tab===0)c.innerHTML=overviewHtml(t,s);
-  else if(tab===1)c.innerHTML='<small>Choose Source and comments to comment on lines. Shift-click to select a range.</small>'+artifact("prd","PRD","prd");
-  else if(tab===2)c.innerHTML='<small>Choose Source and comments to comment on lines. Shift-click to select a range.</small>'+artifact("requirements","Engineering requirements and design","req");
-  else if(tab===3)c.innerHTML='<small>Choose Source and comments to comment on lines. Shift-click to select a range.</small>'+(t.proposals?.items?.length?'<h3>Child work</h3>'+t.proposals.items.map(p=>'<button data-t="'+esc(ticketKey({workspace:t.workspace,id:p.id}))+'">'+esc(p.id+" · "+p.proposal.title)+"</button> ").join(""):"")+artifact("tickets","Proposed tickets and epics","tix");
+  else if(tab===1)c.innerHTML='<small>Choose Source and comments to comment on lines. Shift-click to select a range.</small>'+artifact("prd","PRD","prd")+generalThreads("prd|general");
+  else if(tab===2)c.innerHTML='<small>Choose Source and comments to comment on lines. Shift-click to select a range.</small>'+artifact("requirements","Engineering requirements and design","req")+generalThreads("req|general");
+  else if(tab===3)c.innerHTML='<small>Choose Source and comments to comment on lines. Shift-click to select a range.</small>'+(t.proposals?.items?.length?'<h3>Child work</h3>'+t.proposals.items.map(p=>'<button data-t="'+esc(ticketKey({workspace:t.workspace,id:p.id}))+'">'+esc(p.id+" · "+p.proposal.title)+"</button> ").join(""):"")+artifact("tickets","Proposed tickets and epics","tix")+generalThreads("tix|general");
   else if(tab===4)c.innerHTML=s?diffHtml(s):"<i>No work prepared.</i>";
   else c.innerHTML="<h3>Checklist</h3>"+checklistHtml(t)+"<h3>Verification</h3>"+(s?.verification?'<div class="sec markdown">'+markdownPreview(s.verification)+"</div>":"<p>No verification recorded.</p>");
   if(tab===4&&s&&!s.diff.startsWith("# "))updateReviewedMarkers(s);
@@ -276,7 +282,7 @@ function overviewHtml(t,s){
   const open=threads().filter(h=>h.status!=="resolved").length;
   const votes=s?.votes||[];
   return '<div class="overview"><section class="overview-main"><h3>Work brief</h3>'+md(t.artifacts.ticket.content,"ticket")+'<p class="eyebrow">WORK</p><h3>'+esc(s?.title||"No work prepared yet")+'</h3><p class="intent">'+esc(s?.intent||"No work intent recorded.")+'</p>'+
-    '<h3>Checklist</h3>'+checklistHtml(t)+'</section><aside class="overview-status"><h3>Review status</h3><dl><div><dt>Board</dt><dd>'+esc(t.board?.status||"Unknown")+'</dd></div>'+(t.board?.status==="blocked"&&t.board.reason?'<div><dt>Blocker</dt><dd>'+esc(t.board.reason)+'</dd></div>':"")+'<div><dt>Review</dt><dd>'+esc(s?.review?.approved?"Approved":s?.review?.blocker||"Not approved")+'</dd></div><div><dt>Open conversations</dt><dd>'+open+'</dd></div></dl>'+
+    '<h3>Checklist</h3>'+checklistHtml(t)+generalThreads("work|general","ticket|general")+'</section><aside class="overview-status"><h3>Review status</h3><dl><div><dt>Board</dt><dd>'+esc(t.board?.status||"Unknown")+'</dd></div>'+(t.board?.status==="blocked"&&t.board.reason?'<div><dt>Blocker</dt><dd>'+esc(t.board.reason)+'</dd></div>':"")+'<div><dt>Review</dt><dd>'+esc(s?.review?.approved?"Approved":s?.review?.blocker||"Not approved")+'</dd></div><div><dt>Open conversations</dt><dd>'+open+'</dd></div></dl>'+
     '<h4>Agent reviews</h4>'+(votes.length?'<ul class="vote-list">'+votes.map(v=>'<li><span>'+esc(v.reviewer)+'</span><strong>'+esc(v.vote||v.verdict||"Unknown")+'</strong></li>').join("")+"</ul>":"<p>No agent reviews recorded.</p>")+'</aside></div>';
 }
 function artifact(key,label,docKey){
@@ -344,9 +350,10 @@ function applyFileFilters(){
   });
 }
 function diffHtml(s){
-  if(s.diff.startsWith("# "))return shipHtml(s)+'<pre class="error">'+esc(s.diff)+"</pre>";
+  const top=shipHtml(s)+generalThreads("slice");
+  if(s.diff.startsWith("# "))return top+'<pre class="error">'+esc(s.diff)+"</pre>";
   const files=diffFiles(s);
-  let out=shipHtml(s)+(s.dirty?'<p class="notice">This diff includes uncommitted changes. Commit them before approving the review.</p>':"");
+  let out=top+(s.dirty?'<p class="notice">This diff includes uncommitted changes. Commit them before approving the review.</p>':"");
   if(s.untracked?.length)out+='<p>Untracked files are listed below. Stage them to show their contents in the diff.</p><ul>'+s.untracked.map(file=>'<li>'+esc(file)+'</li>').join("")+'</ul>';
   if(s.commits?.length)out+='<details id="commit-list"><summary>Commits ('+s.commits.length+')</summary>'+s.commits.map(c=>'<div class="commit"><code>'+esc(c.hash.slice(0,7))+'</code> '+esc(c.subject)+'</div>').join("")+'</details>';
   if(!files.length)return out+"<p>No changes to show.</p>";

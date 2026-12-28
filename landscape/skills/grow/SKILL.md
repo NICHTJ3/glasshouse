@@ -131,6 +131,7 @@ At the first ticket in each session, ask whether the human allows per-task effor
 Humans and agents discuss work in threads. Threads persist in `threads.json`.
 - Docs: `.landscape/<ticket-id>/threads.json`.
 - Code: `.landscape/<ticket-id>/slices/<slice-id>/threads.json`.
+- Code review and shipping approvals cover both files. An approval applies only to the thread content present when it was recorded. The UI stamps `statusChangedAt` on each Resolve or Reopen.
 - Thread: `{"id","target","phase","status":"open|resolved","messages":[{"author","role":"human|agent","body","at"}]}`.
 - The UI inbox collects pending approvals and unresolved feedback across tickets.
 - Document comments can target a line or range: `<doc>|L<start>` or `<doc>|L<start>-L<end>`. Older section targets use `<doc>|## Heading`. Code comments target `<file>:<line>`.

@@ -197,7 +197,8 @@ export function createApprovals(workspace) {
     const verification = slice && read(join(base, "slices", slice.id, "04-verification.md"));
     const checklist = read(join(base, "checklist.json"));
     if (!slice || !verification || !checklist || !diff || diff.startsWith("# ")) return null;
-    return digest([slice, diff, verification, checklist, read(join(base, "slices", slice.id, "threads.json"))]);
+    // Work item feedback applies to every slice, so both thread files bind code review and shipping.
+    return digest([slice, diff, verification, checklist, read(join(base, "slices", slice.id, "threads.json")), read(join(base, "threads.json"))]);
   }
 
   function shipState(base, slice, repo, review, dirty) {

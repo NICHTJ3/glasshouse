@@ -44,7 +44,11 @@ async function thread(req: Request) {
     if (!t) return new Response("no such thread", { status: 404 });
     reopened = t.status === "resolved" && b.resolved === false;
     if (body) t.messages.push(msg);
-    if (typeof b.resolved === "boolean") t.status = b.resolved ? "resolved" : "open";
+    if (typeof b.resolved === "boolean") {
+      const status = b.resolved ? "resolved" : "open";
+      // The stamp stops Resolve then Reopen from restoring the text that an earlier approval covered.
+      if (t.status !== status) Object.assign(t, { status, statusChangedAt: msg.at });
+    }
   } else {
     if (!body || typeof b.target !== "string" || !b.target) return new Response("bad request", { status: 400 });
     if (b.anchor !== undefined && (typeof b.anchor !== "string" || b.anchor.length > 20000)) return new Response("bad anchor", { status: 400 });
