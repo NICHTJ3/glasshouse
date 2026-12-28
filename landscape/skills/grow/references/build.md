@@ -7,6 +7,11 @@ Run with the `builder` agent, once per slice.
 - Read the matching `knowledge/domains/*.md`. Use its "How to drive" and "What usually lies" sections to produce runtime evidence.
 - Implement only the slice `intent`. Stay inside the slice `scope`.
 - Verify each changed behavior through an existing user-facing command, app flow, or test harness. Record the setup, exact commands, observed result, and cleanup in `04-verification.md`.
+- Test behavior, not implementation. Update existing tests that cover the changed behavior first. Add a test only for behavior the slice introduces or fixes; do not add tests, helpers, or fixtures beyond what the slice needs.
+- Regenerate approval or snapshot files only by running the tests and accepting their output. Never hand-edit them.
+- Rebuild after the last edit and before the final test run. Check that removed or renamed tests no longer run, because a build that overlaps edits can leave stale binaries.
+- Start long-lived services detached so an interrupt in the shell does not stop them. Prefer a settings file over command-line overrides that a shell may parse differently.
+- Run test commands from the slice worktree. A wrapper script may run against the main checkout instead; confirm which tree it uses.
 - If there is no suitable way to drive the behavior, create a small, reversible verification harness in a temporary directory or worktree. Prove that it exercises the changed behavior and detects a relevant failure. Preserve workspace changes and do not install dependencies without approval.
 - If real behavior cannot be exercised, record the blocker and leave the affected checklist items at `"FAIL"`. Do not advance to review.
 - Run `node <plugin-root>/scripts/landscape.mjs check <repo>` before the review swarm. If Tend is not set up, stop and ask the human to run `/landscape:grow setup`.
