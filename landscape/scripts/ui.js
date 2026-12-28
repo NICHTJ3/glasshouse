@@ -1,4 +1,4 @@
-let S=[],tk=null,sl=null,tab=-1,drafts={},docModes={},editing=null,selection=null,dragging=false,keyboardDrag=null,initialized=false,view="board",pollPromise=null,pendingPoll=false,boardQuery="",fileFilter="all",fileQuery="";
+let S=[],tk=null,sl=null,tab=-1,drafts={},docModes={},editing=null,selection=null,dragging=false,keyboardDrag=null,boardPointer=false,initialized=false,view="board",pollPromise=null,pendingPoll=false,boardQuery="",fileFilter="all",fileQuery="";
 // SHA-256 by patch text. A new render can then show reviewed files collapsed at once.
 const fileFingerprints=new Map();
 const pendingWrites=new Map(),pendingMoves=new Map();
@@ -68,7 +68,7 @@ function poll(){
   pollPromise=(async()=>{try{
     const response=await fetch("/api/state");if(!response.ok)throw new Error(response.status);
     const next=await response.json();
-    if(["TEXTAREA","SELECT"].includes(document.activeElement?.tagName)||dragging||window.getSelection()?.isCollapsed===false){
+    if(["TEXTAREA","SELECT"].includes(document.activeElement?.tagName)||dragging||boardPointer||window.getSelection()?.isCollapsed===false){
       $("#connection").textContent="Updates paused while editing or selecting text.";return;
     }
     const unavailable=response.headers?.get("x-landscape-unavailable");
@@ -440,6 +440,10 @@ async function sendInlineComment(t){
   }
 }
 document.addEventListener("selectionchange",()=>{if(!["INPUT","TEXTAREA","SELECT"].includes(document.activeElement?.tagName)&&window.getSelection()?.isCollapsed)poll()});
+document.addEventListener("pointerdown",e=>{if(e.target.closest?.("[data-t]"))boardPointer=true},true);
+window.addEventListener("pointerup",()=>{if(boardPointer)setTimeout(()=>{boardPointer=false;poll()},0)},true);
+window.addEventListener("pointercancel",()=>{if(boardPointer){boardPointer=false;poll()}},true);
+window.addEventListener("blur",()=>{if(boardPointer){boardPointer=false;poll()}});
 document.addEventListener("focusout",e=>{
   if(keyboardDrag?.id===e.target.dataset.card){
     keyboardDrag=null;dragging=false;$("#board-status").textContent="Move cancelled.";poll();

@@ -282,6 +282,39 @@ test("leaving a keyboard-selected card cancels the move and resumes board update
   await wait();
 });
 
+test("a board update does not interrupt opening a card with the pointer", { skip: !supportsDomTest }, async (t) => {
+  const { JSDOM } = await import("jsdom");
+  const read = (file) => readFileSync(new URL(file, import.meta.url), "utf8");
+  const dom = new JSDOM(read("./ui.html"), { url: "http://localhost/", runScripts: "outside-only" });
+  t.after(() => dom.window.close());
+  const { window } = dom, { document } = window;
+  const item = (id) => ({ id, board: { status: "todo" }, slices: [], threads: [], votes: [], docsReview: {}, docs: {},
+    artifacts: { ticket: { content: id }, prd: {}, requirements: {}, tickets: {} } });
+  const tickets = [item("FIRST"), item("SECOND")];
+  window.fetch = async () => ({ ok: true, json: async () => JSON.parse(JSON.stringify(tickets)) });
+  window.setInterval = () => 0;
+  window.HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  const wait = () => new Promise(resolve => setTimeout(resolve, 0));
+  for (const file of ["./vendor/marked.js", "./vendor/purify.min.js", "./ui.js"]) window.eval(read(file));
+  await wait();
+  const first = document.querySelector('[data-card="FIRST"]');
+  first.focus();
+  first.dispatchEvent(new window.KeyboardEvent("keydown", { key: " ", bubbles: true }));
+  tickets[0].artifacts.ticket.content = "Updated brief";
+  const target = document.querySelector('[data-t="SECOND"]');
+  target.dispatchEvent(new window.MouseEvent("pointerdown", { bubbles: true }));
+  target.focus();
+  await wait();
+  await window.eval("poll()");
+  assert.equal(target.isConnected, true);
+  target.dispatchEvent(new window.MouseEvent("pointerup", { bubbles: true }));
+  target.click();
+  await wait();
+  assert.equal(document.querySelector("#detail").open, true);
+  assert.match(document.querySelector("#modal-title").textContent, /SECOND/);
+  assert.match(document.querySelector('[data-card="FIRST"]').textContent, /Updated brief/);
+});
+
 test("board opens and writes duplicate ticket IDs in the selected workspace", { skip: !supportsDomTest }, async (t) => {
   const { JSDOM } = await import("jsdom");
   const read = (file) => readFileSync(new URL(file, import.meta.url), "utf8");
