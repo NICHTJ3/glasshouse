@@ -1,7 +1,7 @@
 ---
 name: architect
 description: Grilling questions, PRD, requirements, tickets, slices, and checklist. Revises docs after board feedback.
-tools: ['read', 'edit', 'search']
+tools: ['read', 'edit', 'search', 'shell']
 user-invocable: false
 ---
 

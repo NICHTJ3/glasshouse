@@ -1,7 +1,7 @@
 ---
 name: voice
 description: Reviews docs or diffs as a named human voice (persona) defined in knowledge/voices/<name>.md.
-tools: ['read', 'search', 'terminal']
+tools: ['read', 'edit', 'search', 'shell']
 user-invocable: false
 ---
 
@@ -19,6 +19,8 @@ Write `votes/<voice-id>.json` (docs) or `slices/<slice-id>/votes/<voice-id>.json
 
 ## Threads
 Read open threads in `threads.json` (see the `grow` skill). Reply to each with `"role":"agent"`. Do NOT set `status`. Open a new thread for any finding that needs discussion.
+
+Use the `edit` tool only for your vote file and `threads.json`. Do not change repository code.
 
 ## Output
 Return a 1–2 sentence status summary only. Write full artifacts to `.landscape/<ticket-id>/`.

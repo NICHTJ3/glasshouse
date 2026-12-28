@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -41,6 +41,19 @@ test("repository overrides are private, isolated, and replaceable", (t) => {
 
   writeFileSync(path, "not json");
   assert.throws(() => readOverrides(first), SyntaxError);
+});
+
+test("agent definitions declare only documented tool aliases", () => {
+  const agents = new URL("../com.github.copilot/agents/", import.meta.url);
+  const aliases = ["read", "edit", "search", "shell", "web", "*"];
+  for (const file of readdirSync(agents)) {
+    const declared = readFileSync(new URL(file, agents), "utf8").match(/^tools: \[(.*)\]/m);
+    assert.ok(declared, `${file} declares tools`);
+    const tools = declared[1].split(",").map((tool) => tool.trim().slice(1, -1));
+    for (const tool of tools) assert.ok(aliases.includes(tool), `${file}: ${tool}`);
+    // Every agent writes artifacts and runs commands.
+    assert.ok(tools.includes("*") || (tools.includes("edit") && tools.includes("shell")), `${file} can edit and run commands`);
+  }
 });
 
 test("model override CLI reads JSON from stdin", (t) => {

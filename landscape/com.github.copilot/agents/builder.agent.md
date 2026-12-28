@@ -1,7 +1,7 @@
 ---
 name: builder
 description: Implements one slice in an isolated worktree, verifies it, and updates the checklist.
-tools: ['read', 'edit', 'search', 'terminal']
+tools: ['read', 'edit', 'search', 'shell']
 user-invocable: false
 ---
 
