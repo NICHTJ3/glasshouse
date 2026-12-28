@@ -6,6 +6,20 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { isLocalRequest } from "./ui-origin.mjs";
+
+test("UI accepts local requests on the listening port and rejects others", () => {
+  const allows = (port, headers, method = "POST") => isLocalRequest({ method, headers: new Headers(headers) }, port);
+  for (const name of ["localhost", "127.0.0.1"]) {
+    assert.equal(allows(80, { host: name, origin: `http://${name}` }), true);
+    assert.equal(allows(4310, { host: `${name}:4310`, origin: `http://${name}:4310` }), true);
+    assert.equal(allows(80, { host: name }), true);
+  }
+  assert.equal(allows(80, { host: "example.com" }, "GET"), false);
+  assert.equal(allows(4310, { host: "localhost" }, "GET"), false);
+  assert.equal(allows(80, { host: "localhost", origin: "http://example.com" }), false);
+  assert.equal(allows(4310, { host: "localhost:4310", origin: "http://localhost:4311" }), false);
+});
 
 test("knowledge is excluded from ticket state and rejected as a ticket ID", (t) => {
   const root = mkdtempSync(join(tmpdir(), "landscape-ticket-ids-"));

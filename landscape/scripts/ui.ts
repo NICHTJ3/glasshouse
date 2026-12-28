@@ -2,6 +2,7 @@
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ROOT, ApprovalError, json, safe, safeTicket, state, saveArtifact, saveBoard, saveReview } from "./approvals.mjs";
+import { isLocalRequest } from "./ui-origin.mjs";
 
 const PORT = Number(process.env.LANDSCAPE_UI_PORT ?? 4310);
 
@@ -76,11 +77,7 @@ const server = Bun.serve({
   hostname: "127.0.0.1",
   async fetch(req, server) {
     const { pathname } = new URL(req.url);
-    // Block DNS rebinding and cross-site writes.
-    const hosts = [`localhost:${server.port}`, `127.0.0.1:${server.port}`];
-    if (!hosts.includes(req.headers.get("host") ?? "")) return new Response("forbidden", { status: 403 });
-    const origin = req.headers.get("origin");
-    if (req.method === "POST" && origin && !hosts.some((host) => origin === `http://${host}`)) return new Response("forbidden", { status: 403 });
+    if (!isLocalRequest(req, server.port)) return new Response("forbidden", { status: 403 });
     if (pathname === "/api/state" && req.method === "GET") return Response.json(state());
     if (pathname === "/api/thread" && req.method === "POST") return thread(req);
     if (pathname === "/api/approve" && req.method === "POST") return approve(req);
