@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { test } from "node:test";
@@ -43,7 +43,7 @@ test("setup stores ignored rules locally and can be repeated", (t) => {
   execFileSync("git", ["-C", root, "init", "-q"]);
   const first = setup(root);
   const second = setup(root);
-  assert.equal(first.root, root);
+  assert.equal(realpathSync.native(first.root), realpathSync.native(root));
   assert.equal(second.rules, first.rules);
   assert.equal(existsSync(first.runner), true);
   writeFileSync(first.runner, "custom local runner\n");
@@ -69,7 +69,9 @@ test("setup migrates local exclusions while keeping repository knowledge trackab
   mkdirSync(join(root, ".landscape", "TICKET-1"), { recursive: true });
   writeFileSync(join(root, ".landscape", "knowledge", "domains", "orders.md"), "Orders");
   writeFileSync(join(root, ".landscape", "TICKET-1", "00-ticket.md"), "Ticket");
-  const status = execFileSync("git", ["-C", root, "status", "--porcelain", "--untracked-files=all"], { encoding: "utf8" });
+  const globalExclude = join(root, ".git", "info", "empty-exclude");
+  writeFileSync(globalExclude, "");
+  const status = execFileSync("git", ["-C", root, "-c", `core.excludesFile=${globalExclude}`, "status", "--porcelain", "--untracked-files=all"], { encoding: "utf8" });
   assert.match(status, /\.landscape\/knowledge\/domains\/orders\.md/);
   assert.doesNotMatch(status, /\.landscape\/(?:TICKET-1|tend)\//);
 });

@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ROOT, ApprovalError, json, safe, safeTicket, state, saveArtifact, saveBoard, saveReview } from "./approvals.mjs";
 
-const PORT = 4310;
+const PORT = Number(process.env.LANDSCAPE_UI_PORT ?? 4310);
 
 // Agents append replies to threads.json directly (author, role "agent"). This endpoint writes human messages.
 async function thread(req: Request) {
@@ -71,15 +71,16 @@ async function board(req: Request) {
   }
 }
 
-Bun.serve({
+const server = Bun.serve({
   port: PORT,
   hostname: "127.0.0.1",
-  async fetch(req) {
+  async fetch(req, server) {
     const { pathname } = new URL(req.url);
     // Block DNS rebinding and cross-site writes.
-    if (!/^(localhost|127\.0\.0\.1):4310$/.test(req.headers.get("host") ?? "")) return new Response("forbidden", { status: 403 });
+    const hosts = [`localhost:${server.port}`, `127.0.0.1:${server.port}`];
+    if (!hosts.includes(req.headers.get("host") ?? "")) return new Response("forbidden", { status: 403 });
     const origin = req.headers.get("origin");
-    if (req.method === "POST" && origin && !/^http:\/\/(localhost|127\.0\.0\.1):4310$/.test(origin)) return new Response("forbidden", { status: 403 });
+    if (req.method === "POST" && origin && !hosts.some((host) => origin === `http://${host}`)) return new Response("forbidden", { status: 403 });
     if (pathname === "/api/state" && req.method === "GET") return Response.json(state());
     if (pathname === "/api/thread" && req.method === "POST") return thread(req);
     if (pathname === "/api/approve" && req.method === "POST") return approve(req);
@@ -91,4 +92,4 @@ Bun.serve({
     return new Response("not found", { status: 404 });
   },
 });
-console.log(`Landscape UI: http://localhost:${PORT}`);
+console.log(`Landscape UI: http://localhost:${server.port}`);
