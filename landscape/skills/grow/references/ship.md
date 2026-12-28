@@ -24,6 +24,11 @@ Run with the `packager` agent or directly in the orchestrator for bounded packag
 - Open a PR on the selected code hosting provider that targets `<slice.base>`. Use the available provider tool; for GitHub, `gh pr create --base <slice.base>` or `gh stack` can do this. If the provider cannot target the required base, stop and report the limitation.
 - Use the approved title, body, and draft status from `05-pr.json`.
 - Before a retry, check the remote branch and the provider for an existing PR with the approved head and base. Reuse an exact existing PR. If the result is uncertain or the existing PR differs, stop rather than creating a duplicate or changing it.
+- After you create a pull request, or reuse an exact existing pull request, record its URL before cleanup. Run `node <plugin-root>/scripts/approvals.mjs pull-request <ticket-id> <slice-id> <url>`.
+- Record only the URL the provider returned for that pull request. The command rejects an unsafe URL. It also rejects a URL whose host or repository does not match the configured `origin` remote.
+- Do not put the URL in `05-pr.json` or `slices.json`. Those files are part of approval fingerprints.
+- If the command fails, stop. Do not create another pull request.
+- On resume, read `pullRequest` from `node <plugin-root>/scripts/approvals.mjs state <ticket-id>`. If `pullRequest.url` is present, reuse that pull request. Do not create another one.
 - Describe what the change does. Do NOT include decision history or process notes.
 - Follow `<plugin-root>/skills/writing-style/SKILL.md`.
 - Include voice opinions in a `<details>` block in the draft before approval.

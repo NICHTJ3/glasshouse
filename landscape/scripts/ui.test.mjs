@@ -1170,3 +1170,124 @@ test("global UI routes duplicate ticket IDs to their registered workspaces", asy
   assert.equal(final.find((ticket) => ticket.workspace === two.workspace).board.status, "in-progress");
   assert.equal(final.find((ticket) => ticket.workspace === one.workspace).threads.length, 0);
 });
+
+test("confirmed pull request links stay in slice state and survive worktree cleanup", (t) => {
+  const root = mkdtempSync(join(tmpdir(), "landscape-pr-link-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const ticket = join(root, ".landscape", "TICKET-1");
+  const slice = join(ticket, "slices", "S1");
+  const worktree = join(ticket, "worktrees", "repo");
+  mkdirSync(slice, { recursive: true });
+  mkdirSync(worktree, { recursive: true });
+  const git = (...args) => {
+    const result = spawnSync("git", ["-C", worktree, "-c", "commit.gpgsign=false", "-c", "user.name=Test", "-c", "user.email=test@example.com", ...args], { encoding: "utf8" });
+    assert.equal(result.status, 0, result.stderr);
+  };
+  git("init", "-b", "main");
+  git("remote", "add", "origin", "git@example.invalid:owner/repo.git");
+  writeFileSync(join(worktree, "file.txt"), "base\n");
+  git("add", "file.txt");
+  git("commit", "-m", "base");
+  git("switch", "-c", "feature");
+  writeFileSync(join(worktree, "file.txt"), "change\n");
+  git("commit", "-am", "change");
+  writeFileSync(join(ticket, "board.json"), JSON.stringify({ status: "review" }));
+  writeFileSync(join(ticket, "00-ticket.md"), "Ticket");
+  writeFileSync(join(ticket, "checklist.json"), JSON.stringify([{ sliceId: "S1", item: "Verify", status: "done" }]));
+  writeFileSync(join(ticket, "slices.json"), JSON.stringify([{ id: "S1", repo: "repo", branch: "feature", base: "main" }]));
+  writeFileSync(join(slice, "04-verification.md"), "Verified");
+  writeFileSync(join(slice, "05-pr.json"), JSON.stringify({ title: "Test change", body: "A test change.", draft: false }));
+  const approvals = createApprovals(root);
+  const before = approvals.ticketState("TICKET-1").slices[0];
+  assert.equal(before.pullRequest, null);
+  assert.ok(before.review.fingerprint);
+  assert.ok(before.ship.candidateFingerprint);
+  approvals.saveReview("TICKET-1", "code", "S1", "PASS", before.review.fingerprint);
+  const approved = approvals.ticketState("TICKET-1").slices[0];
+  approvals.saveShipApproval("TICKET-1", "S1", approved.ship.fingerprint);
+  const url = "https://example.invalid/owner/repo/pull/12";
+  const cli = (...args) => spawnSync(process.execPath, [fileURLToPath(new URL("./approvals.mjs", import.meta.url)), ...args], { cwd: root, encoding: "utf8" });
+  assert.equal(cli("pull-request", "TICKET-1", "S1", url).status, 0, cli("pull-request", "TICKET-1", "S1", url).stderr);
+  const record = join(slice, "pull-request.json");
+  const recorded = readFileSync(record, "utf8");
+  assert.equal(cli("pull-request", "TICKET-1", "S1", `${url}/`).status, 0);
+  assert.equal(readFileSync(record, "utf8"), recorded);
+  const linked = approvals.ticketState("TICKET-1").slices[0];
+  assert.deepEqual(linked.pullRequest, { url });
+  assert.equal(linked.review.fingerprint, before.review.fingerprint);
+  assert.equal(linked.review.approved, true);
+  assert.equal(linked.ship.fingerprint, approved.ship.fingerprint);
+  assert.equal(linked.ship.approved, true);
+  assert.deepEqual(linked.ship.draft, { title: "Test change", body: "A test change.", draft: false });
+  for (const bad of [
+    "javascript:alert(1)",
+    "http://example.invalid/owner/repo/pull/12",
+    "https://user:secret@example.invalid/owner/repo/pull/12",
+    "https://example.invalid/owner/repo/pull/12#note",
+    "https://evil.example/owner/repo/pull/12",
+    "https://example.invalid/owner/other/pull/12",
+    "https://example.invalid/owner/repo",
+  ]) {
+    const rejected = cli("pull-request", "TICKET-1", "S1", bad);
+    assert.notEqual(rejected.status, 0, bad);
+    assert.match(rejected.stderr, /unsafe or does not match/);
+    assert.equal(readFileSync(record, "utf8"), recorded);
+  }
+  git("remote", "set-url", "origin", "https://user:token@example.invalid/owner/repo.git");
+  assert.equal(cli("pull-request", "TICKET-1", "S1", url).status, 0);
+  assert.equal(approvals.ticketState("TICKET-1").slices[0].pullRequest.url, url);
+  assert.doesNotMatch(readFileSync(record, "utf8"), /token/);
+  writeFileSync(record, JSON.stringify({ provider: "evil.example", url: "https://evil.example/owner/repo/pull/1", extra: true }));
+  assert.equal(approvals.ticketState("TICKET-1").slices[0].pullRequest, null);
+  writeFileSync(record, JSON.stringify({ provider: "example.invalid", url }, null, 2));
+  rmSync(worktree, { recursive: true, force: true });
+  assert.deepEqual(approvals.ticketState("TICKET-1").slices[0].pullRequest, { url });
+  assert.match(readFileSync(join(slice, "votes", "human.json"), "utf8"), new RegExp(before.review.fingerprint));
+  assert.match(readFileSync(join(slice, "ship-approval.json"), "utf8"), new RegExp(approved.ship.fingerprint));
+});
+
+test("review UI shows a safe pull request link and hides an unsafe URL", { skip: !supportsDomTest }, async (t) => {
+  const { JSDOM } = await import("jsdom");
+  const read = (file) => readFileSync(new URL(file, import.meta.url), "utf8");
+  const dom = new JSDOM(read("./ui.html"), { url: "http://localhost/", runScripts: "outside-only" });
+  t.after(() => dom.window.close());
+  const { window } = dom, { document } = window;
+  window.setInterval = () => 0;
+  window.HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  window.HTMLElement.prototype.scrollIntoView = function () {};
+  const url = "https://example.invalid/owner/repo/pull/12";
+  const slice = {
+    id: "S1", title: "Changes", intent: "Change a file", threads: [], votes: [], dirty: false,
+    repo: "repo", branch: "feature", base: "main", review: { fingerprint: "review", approved: false },
+    ship: { remote: "example.invalid/repo", candidateFingerprint: "ship", approved: false, draft: { title: "Example PR", body: "Body", draft: true } },
+    pullRequest: { url },
+    diff: "diff --git a/file.txt b/file.txt\n@@ -1 +1 @@\n-old\n+new\n",
+  };
+  const ticket = {
+    id: "TICKET-1", board: { status: "review" }, slices: [slice], threads: [], votes: [], checklist: [],
+    artifacts: { ticket: { content: "Ticket" }, prd: {}, requirements: {}, tickets: {} }, docsReview: {}, docs: {},
+  };
+  window.fetch = async () => ({ ok: true, json: async () => JSON.parse(JSON.stringify([ticket])) });
+  for (const file of ["./vendor/marked.js", "./vendor/purify.min.js", "./ui.js"]) window.eval(read(file));
+  const wait = () => new Promise((resolve) => setTimeout(resolve, 30));
+  await wait();
+  document.querySelector('[data-t="TICKET-1"]').click();
+  const overview = document.querySelector(".overview-status a");
+  assert.equal(overview.getAttribute("href"), url);
+  assert.equal(overview.rel, "noopener noreferrer");
+  assert.equal(overview.target, "_blank");
+  document.querySelector('[data-tab="4"]').click();
+  assert.equal(document.querySelector(".ship-review a").getAttribute("href"), url);
+  slice.pullRequest = { url: "javascript:alert(1)" };
+  document.dispatchEvent(new window.Event("dragend"));
+  await wait();
+  assert.equal(document.querySelector(".ship-review a"), null);
+  assert.equal(document.querySelector('a[href^="javascript:"]'), null);
+  slice.pullRequest = null;
+  document.dispatchEvent(new window.Event("dragend"));
+  await wait();
+  assert.equal(document.querySelector(".ship-review a"), null);
+  document.querySelector('[data-tab="-1"]').click();
+  assert.equal(document.querySelector(".overview-status a"), null);
+  assert.doesNotMatch(document.querySelector(".overview-status").textContent, /Pull request/);
+});

@@ -201,6 +201,62 @@ export function createApprovals(workspace) {
     return digest([slice, diff, verification, checklist, read(join(base, "slices", slice.id, "threads.json")), read(join(base, "threads.json"))]);
   }
 
+  function hostingTarget(remoteUrl) {
+    if (typeof remoteUrl !== "string" || !remoteUrl.trim()) return null;
+    const pathOf = (value) => {
+      let path;
+      try { path = decodeURIComponent(value); } catch { return null; }
+      path = path.replace(/\.git$/i, "").replace(/\/+$/, "");
+      if (!path.startsWith("/") || path.split("/").includes("..")) return null;
+      return path;
+    };
+    try {
+      const url = new URL(remoteUrl);
+      if (!["https:", "http:", "ssh:"].includes(url.protocol) || !url.hostname) return null;
+      const path = pathOf(url.pathname);
+      const host = url.protocol === "ssh:" ? url.hostname.toLowerCase() : url.host.toLowerCase();
+      return path ? { host, path } : null;
+    } catch {
+      const match = remoteUrl.match(/^[^@\s]+@([^:\s]+):([^?\s]+)$/);
+      if (!match || !match[1]) return null;
+      const path = pathOf(`/${match[2]}`);
+      return path ? { host: match[1].toLowerCase(), path } : null;
+    }
+  }
+
+  function originTargets(repo) {
+    const remote = spawnSync("git", ["-C", repo, "remote", "get-url", "--push", "--all", "origin"], { encoding: "utf8" });
+    if (remote.error || remote.status !== 0) return [];
+    return remote.stdout.split(/\r?\n/).filter(Boolean).map(hostingTarget).filter(Boolean);
+  }
+
+  function parsePullRequestUrl(value) {
+    if (typeof value !== "string" || !value || value !== value.trim()) return null;
+    let url;
+    try { url = new URL(value); } catch { return null; }
+    if (url.protocol !== "https:" || url.username || url.password || url.hash) return null;
+    let path;
+    try { path = decodeURIComponent(url.pathname); } catch { return null; }
+    path = path.replace(/\/+$/, "");
+    if (!path.startsWith("/") || path === "/" || path.split("/").includes("..") || path.includes("\\")) return null;
+    return { host: url.host.toLowerCase(), path, href: `${url.origin}${path}${url.search}` };
+  }
+
+  function matchesConfiguredProvider(link, targets) {
+    return targets.some((target) => link.host === target.host && link.path.startsWith(`${target.path}/`));
+  }
+
+  function pullRequestLink(dir, repo) {
+    const record = json(join(dir, "pull-request.json"));
+    if (!record || typeof record.provider !== "string" || typeof record.url !== "string" ||
+        Object.keys(record).some((key) => !["provider", "url"].includes(key))) return null;
+    const link = parsePullRequestUrl(record.url);
+    if (!link || link.host !== record.provider) return null;
+    const targets = originTargets(repo);
+    if (targets.length && !matchesConfiguredProvider(link, targets)) return null;
+    return { url: link.href };
+  }
+
   function shipState(base, slice, repo, review, dirty) {
     const dir = join(base, "slices", slice.id);
     const draft = json(join(dir, "05-pr.json"));
@@ -294,6 +350,7 @@ export function createApprovals(workspace) {
           dirty,
           untracked,
           commits: gitCommits(repo, slice.base ?? "main"),
+          pullRequest: pullRequestLink(join(base, "slices", slice.id), repo),
           review,
           ship: shipState(base, slice, repo, review, dirty),
         };
@@ -398,6 +455,22 @@ export function createApprovals(workspace) {
     return save(join(base, "slices", sliceId), "ship-approval.json", { vote: "PASS", fingerprint: expected, updatedAt: new Date().toISOString() });
   }
 
+  function savePullRequest(ticket, sliceId, rawUrl) {
+    const base = ticketBase(ticket);
+    if (!safe(sliceId)) throw new ApprovalError("invalid slice");
+    const slice = slicePlan(base).find((item) => item.id === sliceId);
+    if (!slice) throw new ApprovalError("slice not found", 404);
+    const targets = originTargets(repoPath(ticket, slice.repo));
+    const link = parsePullRequestUrl(rawUrl);
+    if (!targets.length || !link || !matchesConfiguredProvider(link, targets)) {
+      throw new ApprovalError("The pull request URL is unsafe or does not match the configured provider.");
+    }
+    const out = { provider: link.host, url: link.href };
+    const current = json(join(base, "slices", sliceId, "pull-request.json"));
+    if (current && current.provider === out.provider && current.url === out.url && Object.keys(current).length === 2) return out;
+    return save(join(base, "slices", sliceId), "pull-request.json", out);
+  }
+
   function saveReviewAndShip(ticket, sliceId, expectedReview, expectedShip) {
     const slice = ticketState(ticket).slices.find((item) => item.id === sliceId);
     if (!slice) throw new ApprovalError("slice not found", 404);
@@ -409,10 +482,10 @@ export function createApprovals(workspace) {
     return saveShipApproval(ticket, sliceId, expectedShip);
   }
 
-  return { ticketState, state, saveBoard, resumeOnFeedback, readyForReview, saveArtifact, saveReview, saveShipApproval, saveReviewAndShip };
+  return { ticketState, state, saveBoard, resumeOnFeedback, readyForReview, saveArtifact, saveReview, saveShipApproval, savePullRequest, saveReviewAndShip };
 }
 
-export const { ticketState, state, saveBoard, resumeOnFeedback, readyForReview, saveArtifact, saveReview, saveShipApproval, saveReviewAndShip } = createApprovals(process.cwd());
+export const { ticketState, state, saveBoard, resumeOnFeedback, readyForReview, saveArtifact, saveReview, saveShipApproval, savePullRequest, saveReviewAndShip } = createApprovals(process.cwd());
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [command, ticket, kind, vote, fingerprint, sliceId] = process.argv.slice(2);
@@ -424,7 +497,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     else if (command === "artifact" && ticket && kind && vote && !sliceId) result = saveArtifact(ticket, kind, vote, fingerprint);
     else if (command === "review" && ticket && kind && vote) result = saveReview(ticket, kind, sliceId, vote, fingerprint);
     else if (command === "ship" && ticket && kind && vote === "PASS" && fingerprint && !sliceId) result = saveShipApproval(ticket, kind, fingerprint);
-    else throw new ApprovalError("usage: approvals.mjs state <ticket> | board <ticket> <status> <current-status> [blocker-reason] | ready <ticket> <prd|requirements|tickets|docs|slice> | artifact <ticket> <artifact> <PASS|FAIL> <fingerprint> | review <ticket> <docs|code> <PASS|FAIL> <fingerprint> [slice] | ship <ticket> <slice> PASS <fingerprint>");
+    else if (command === "pull-request" && ticket && kind && vote && !fingerprint && !sliceId) result = savePullRequest(ticket, kind, vote);
+    else throw new ApprovalError("usage: approvals.mjs state <ticket> | board <ticket> <status> <current-status> [blocker-reason] | ready <ticket> <prd|requirements|tickets|docs|slice> | artifact <ticket> <artifact> <PASS|FAIL> <fingerprint> | review <ticket> <docs|code> <PASS|FAIL> <fingerprint> [slice] | ship <ticket> <slice> PASS <fingerprint> | pull-request <ticket> <slice> <url>");
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     if (!(error instanceof ApprovalError)) throw error;
