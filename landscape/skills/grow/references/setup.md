@@ -12,7 +12,7 @@ Configure global agent models and reasoning once per user. Re-run to change them
 ## Model and Reasoning Budget
 
 - Detect the models and reasoning levels available to subagents in the current runtime. Never invent a model ID or assume entitlement.
-- Read the existing settings for `architect`, `builder`, `investigator`, `packager`, `board-domain`, `board-security`, `board-staff`, and `voice`. Keep existing choices unless the human approves changes.
+- Read the existing settings for `architect`, `builder`, `investigator`, `packager`, `bug-analyst`, `board-domain`, `board-security`, `board-staff`, and `voice`. Keep existing choices unless the human approves changes.
 - Ask the human to choose a reasoning budget. Offer `small`, `medium`, and `large`.
 - Use the following Copilot model candidates as starting points, only if the runtime exposes them for the role. They are not claims of entitlement or measured superiority. For other clients, propose available models suited to the same jobs.
 
@@ -21,11 +21,11 @@ Configure global agent models and reasoning once per user. Re-run to change them
 | architect, builder | `claude-sonnet-5.6` | `gpt-6.1-terra` |
 | board-staff | `gpt-6.1-terra` | `claude-sonnet-5.6` |
 | board-security | `gemini-4-hydrogen` | `gpt-6.1-terra` |
-| investigator, packager | `gpt-6-luna` | `claude-haiku-5.5` |
+| investigator, packager, bug-analyst | `gpt-6-luna` | `claude-haiku-5.5` |
 | board-domain, voice | `grok-4.7` | `gemini-4-hydrogen` |
 
 - If a candidate is unavailable, choose from the detected models using role suitability and current published pricing. If cost or capability is unknown, say so instead of claiming a saving or a best model.
-- Start with these `large` targets: `xhigh` for architect and builder; `high` for board-security and board-staff; `medium` for investigator, packager, board-domain, and voice.
+- Start with these `large` targets: `xhigh` for architect and builder; `high` for board-security and board-staff; `medium` for investigator, packager, bug-analyst, board-domain, and voice.
 - For `medium`, lower each target one step. For `small`, lower each target two steps. Use the ladder `xhigh`, `high`, `medium`, `low`; never go below `low`.
 - The preset adjusts reasoning, not the required reviewers or their gates. It is NOT a spending limit.
 - If a model does not offer a target level, show the available levels and ask the human to choose. Offer `inherit` when supported.

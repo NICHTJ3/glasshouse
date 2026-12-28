@@ -1,0 +1,12 @@
+{
+  "name": "glasshouse-landscape",
+  "private": true,
+  "scripts": {
+    "vendor:markdown": "node scripts/vendor-markdown.mjs"
+  },
+  "devDependencies": {
+    "dompurify": "3.5.2",
+    "jsdom": "28.1.0",
+    "marked": "15.0.12"
+  }
+}

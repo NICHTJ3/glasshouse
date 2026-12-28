@@ -6,7 +6,7 @@ import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const roles = new Set(["architect", "builder", "investigator", "packager", "board-domain", "board-security", "board-staff", "voice"]);
+const roles = new Set(["architect", "builder", "investigator", "packager", "bug-analyst", "board-domain", "board-security", "board-staff", "voice"]);
 const efforts = new Set(["none", "minimal", "low", "medium", "high", "xhigh", "max"]);
 
 function isObject(value) {

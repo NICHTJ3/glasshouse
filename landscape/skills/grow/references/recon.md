@@ -4,6 +4,7 @@ Run with the `investigator` agent or directly in the orchestrator for bounded re
 
 ## Recon
 - Identify affected repos from the ticket and workspace. Use a bounded CLI listing when necessary (depth <= 2); do not scan unrelated repos.
+- For a reported bug, follow `bugs.md` after identifying its repository. Record it unless evidence shows the current work introduced it. Tell the orchestrator when a pattern review is due.
 - Read `knowledge/ubiquitous-language.md`, `knowledge/local-dev.md`, and matching `knowledge/domains/*.md`.
 - Query the selected documentation provider (read-only, max 5 relevant pages) ONLY if:
   - local domain docs lack coverage, or
