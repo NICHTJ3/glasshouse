@@ -24,7 +24,7 @@ test("repository overrides are private, isolated, and replaceable", (t) => {
   execFileSync("git", ["init", "-q", second]);
 
   const empty = { version: 1, agents: {} };
-  const config = { version: 1, agents: { builder: { model: "example-model", effortLevel: "high" } } };
+  const config = { version: 1, agents: { builder: { model: "example-model", effortLevel: "high" }, "bug-analyst": { model: "analyst-model" } } };
   assert.deepEqual(readOverrides(first), empty);
   const path = writeOverrides(first, config);
   assert.deepEqual(readOverrides(first), config);

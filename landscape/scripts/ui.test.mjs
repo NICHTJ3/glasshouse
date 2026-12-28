@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { webcrypto } from "node:crypto";
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { get } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -25,6 +26,404 @@ test("UI accepts local requests on the listening port and rejects others", () =>
   assert.equal(allows(4310, { host: "localhost" }, "GET"), false);
   assert.equal(allows(80, { host: "localhost", origin: "http://example.com" }), false);
   assert.equal(allows(4310, { host: "localhost:4310", origin: "http://localhost:4311" }), false);
+});
+
+const [nodeMajor, nodeMinor] = process.versions.node.split(".").map(Number);
+const supportsDomTest = (nodeMajor === 20 && nodeMinor >= 19) || (nodeMajor === 22 && nodeMinor >= 12) || nodeMajor >= 24;
+
+test("Markdown preview sanitizes content and keeps comments accessible", { skip: !supportsDomTest }, async (t) => {
+  const { JSDOM } = await import("jsdom");
+  const read = (file) => readFileSync(new URL(file, import.meta.url), "utf8");
+  const dom = new JSDOM(read("./ui.html"), { url: "http://localhost/", runScripts: "outside-only" });
+  t.after(() => dom.window.close());
+  const { window } = dom;
+  const { document } = window;
+  const content = '# Heading\n\n**bold** [bad](javascript:alert(1))\n\n![alt](https://example.com/image.png)\n\n<img src="x" onerror="alert(1)"><script>alert(1)</script>\n\n<button id="ok" data-approve="ticket">Approve</button><input id="sel"><span data-t="TICKET-1" id="close">Fake control</span>';
+  const artifact = (text = "") => ({ content: text, fingerprint: null, approved: false });
+  const thread = { id: "thread1", target: "req|L1", anchor: "# Requirements", status: "open", messages: [{ role: "human", author: "Reviewer", body: "A comment", at: "today" }] };
+  const ticket = {
+    id: "TICKET-1", board: { status: "todo" }, slices: [], threads: [thread], votes: [],
+    artifacts: { ticket: artifact(content), prd: artifact("# Product plan\n\n**Goal**"), requirements: artifact("# Requirements\n\n- Requirement"), tickets: artifact() },
+    docsReview: { fingerprint: null }, docs: { context: "" },
+  };
+  const requests = [];
+  let failComments = false;
+  window.fetch = async (path, options) => {
+    requests.push({ path, method: options?.method || "GET", body: options?.body && JSON.parse(options.body) });
+    if(options?.method === "POST" && path === "/api/thread"){
+      if(failComments)return {ok:false,text:async()=>"Comment could not be saved"};
+      const body = JSON.parse(options.body);
+      const all = body.phase === "code" ? ticket.slices[0].threads : ticket.threads;
+      if(body.threadId)all.find(h=>h.id===body.threadId).messages.push({role:"human",author:"human",body:body.body,at:"today"});
+      else all.push({id:body.phase==="code"?"code-thread":"new-thread",target:body.target,status:"open",messages:[{role:"human",author:"human",body:body.body,at:"today"}]});
+    }
+    return { ok: true, json: async () => JSON.parse(JSON.stringify([ticket])) };
+  };
+  window.setInterval = () => 0;
+  window.HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  window.HTMLElement.prototype.scrollIntoView = function () {};
+  for (const file of ["./vendor/marked.js", "./vendor/purify.min.js", "./ui.js"]) window.eval(read(file));
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  document.querySelector('[data-t="TICKET-1"]').click();
+  assert.equal(document.querySelector('[data-tab="0"]'), null);
+  assert.equal(document.querySelector('[data-approve="ticket"]'), null);
+  const preview = document.querySelector(".markdown");
+  assert.equal(preview.querySelector("h1").textContent, "Heading");
+  assert.equal(preview.querySelector("strong").textContent, "bold");
+  assert.equal(preview.querySelector("img, script, svg, button, input"), null);
+  assert.equal(preview.querySelector("[onerror], [href^='javascript:'], [data-t], [data-approve], [id]"), null);
+  assert.match(preview.textContent, /alt/);
+  preview.querySelector("span").click();
+  assert.equal(requests.some((request) => request.method === "POST"), false);
+  document.querySelector('[data-doc-view="ticket"]').click();
+  assert.ok(document.querySelector('[data-doc="ticket"][data-line="1"]'));
+  document.querySelector('[data-doc-view="ticket"]').click();
+  document.querySelector('[data-tab="1"]').click();
+  assert.equal(document.querySelector(".markdown h1").textContent, "Product plan");
+  assert.equal(document.querySelector(".markdown strong").textContent, "Goal");
+  document.querySelector('[data-tab="2"]').click();
+  assert.equal(document.querySelector(".markdown h1").textContent, "Requirements");
+  assert.equal(document.querySelector(".markdown li").textContent, "Requirement");
+  document.querySelector('[data-doc-view="req"]').click();
+  assert.ok(document.querySelector('[data-doc="req"][data-line="1"]'));
+  assert.match(document.querySelector("#thread-thread1").textContent, /A comment/);
+  const input = document.querySelector("#general-comment");
+  input.value = "Please clarify the requirements";
+  input.dispatchEvent(new window.Event("input", { bubbles: true }));
+  document.querySelector('[data-tab="-1"]').click();
+  assert.equal(document.querySelector("#general-comment").value, "");
+  document.querySelector('[data-tab="2"]').click();
+  assert.equal(document.querySelector("#general-comment").value, "Please clarify the requirements");
+  document.querySelector("#send-comment").click();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.deepEqual(requests.find(r=>r.method==="POST").body, {ticket:"TICKET-1",phase:"docs",target:"req|general",body:"Please clarify the requirements"});
+  assert.equal(document.querySelector("#general-comment").value, "");
+  assert.match(document.querySelector("#drawer-thread-new-thread").textContent, /Please clarify/);
+  const reply = document.querySelector("#drawer-thread-thread1 [data-reply]");
+  reply.value = "Updated";
+  reply.dispatchEvent(new window.Event("input", { bubbles: true }));
+  document.querySelector("#drawer-thread-thread1 [data-send-reply]").click();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(requests.filter(r=>r.method==="POST").at(-1).body.threadId, "thread1");
+  assert.match(document.querySelector("#drawer-thread-thread1").textContent, /Updated/);
+  document.querySelector('[data-view="inbox"]').click();
+  document.querySelector('[data-inbox-focus="thread-thread1"]').click();
+  assert.ok(document.querySelector('[data-doc="req"][data-line="1"]'));
+  assert.match(document.querySelector("#thread-thread1").textContent, /A comment/);
+  document.querySelector('[data-doc="req"][data-line="1"]').click();
+  const lineInput = document.querySelector("[data-active-comment]");
+  lineInput.value = "Line feedback";
+  lineInput.dispatchEvent(new window.Event("input", {bubbles:true}));
+  document.querySelector("[data-send-inline]").click();
+  await new Promise(resolve=>setTimeout(resolve,0));
+  assert.deepEqual(requests.filter(r=>r.method==="POST").at(-1).body,{ticket:"TICKET-1",phase:"docs",target:"req|L1",anchor:"# Requirements",body:"Line feedback"});
+  ticket.slices.push({id:"S1",threads:[],votes:[],review:{fingerprint:null},diff:"",dirty:false});
+  await window.eval("poll()");
+  document.querySelector('[data-tab="4"]').click();
+  const codeInput = document.querySelector("#general-comment");
+  codeInput.value = "Review this slice";
+  codeInput.dispatchEvent(new window.Event("input", {bubbles:true}));
+  failComments = true;
+  document.querySelector("#send-comment").click();
+  await new Promise(resolve=>setTimeout(resolve,0));
+  assert.equal(document.querySelector("#general-comment").value, "Review this slice");
+  assert.match(document.querySelector("#modal-error").textContent, /could not be saved/);
+  failComments = false;
+  document.querySelector("#general-comment").dispatchEvent(new window.KeyboardEvent("keydown",{key:"Enter",ctrlKey:true,bubbles:true}));
+  await new Promise(resolve=>setTimeout(resolve,0));
+  assert.deepEqual(requests.filter(r=>r.method==="POST").at(-1).body,{ticket:"TICKET-1",sliceId:"S1",phase:"code",target:"slice",body:"Review this slice"});
+  assert.equal(document.querySelector("#general-comment").value, "");
+  document.querySelector('[data-tab="-1"]').click();
+  assert.match(document.querySelector("#drawer-thread-code-thread").textContent, /Review this slice/);
+  const codeReply = document.querySelector("#drawer-thread-code-thread [data-reply]");
+  codeReply.value = "Clarified";
+  codeReply.dispatchEvent(new window.Event("input", { bubbles: true }));
+  document.querySelector("#drawer-thread-code-thread [data-send-reply]").click();
+  await new Promise(resolve=>setTimeout(resolve,0));
+  assert.deepEqual(requests.filter(r=>r.method==="POST").at(-1).body,{ticket:"TICKET-1",sliceId:"S1",phase:"code",threadId:"code-thread",body:"Clarified"});
+  const message = document.querySelector("#general-comment");
+  message.value = "Please explain the plan";
+  message.dispatchEvent(new window.Event("input", { bubbles: true }));
+  document.querySelector("#send-comment").click();
+  await new Promise(resolve=>setTimeout(resolve,0));
+  assert.deepEqual(requests.filter(r=>r.method==="POST").at(-1).body,{ticket:"TICKET-1",phase:"docs",target:"work|general",body:"Please explain the plan"});
+});
+
+test("board opens and writes duplicate ticket IDs in the selected workspace", { skip: !supportsDomTest }, async (t) => {
+  const { JSDOM } = await import("jsdom");
+  const read = (file) => readFileSync(new URL(file, import.meta.url), "utf8");
+  const dom = new JSDOM(read("./ui.html"), { url: "http://localhost/", runScripts: "outside-only" });
+  t.after(() => dom.window.close());
+  const { window } = dom, { document } = window;
+  const artifact = { content: "Work", fingerprint: null, approved: false };
+  const ticket = { id: "SAME", board: { status: "todo" }, slices: [], threads: [], votes: [],
+    artifacts: { ticket: artifact, prd: {}, requirements: {}, tickets: {} }, docsReview: {}, docs: {} };
+  const tickets = [{ ...ticket, workspace: "C:\\one" }, { ...ticket, workspace: "C:\\two" }];
+  const writes = [];
+  window.fetch = async (path, options) => {
+    if (options?.method === "POST") writes.push(JSON.parse(options.body));
+    return { ok: true, json: async () => JSON.parse(JSON.stringify(tickets)) };
+  };
+  window.setInterval = () => 0;
+  window.HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  for (const file of ["./vendor/marked.js", "./vendor/purify.min.js", "./ui.js"]) window.eval(read(file));
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  const cards = [...document.querySelectorAll(".card-open")];
+  assert.equal(cards.length, 2);
+  cards.find((card) => card.textContent.includes("two")).click();
+  document.querySelector("#general-comment").value = "Feedback";
+  document.querySelector("#send-comment").click();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(writes[0].workspace, "C:\\two");
+  assert.equal(writes[0].ticket, "SAME");
+});
+
+test("navigation URLs restore workspace, ticket, and tab across reload and history", { skip: !supportsDomTest }, async (t) => {
+  const { JSDOM } = await import("jsdom");
+  const read = (file) => readFileSync(new URL(file, import.meta.url), "utf8");
+  const artifact = { content: "# Plan", fingerprint: null, approved: false };
+  const tickets = ["C:\\one", "C:\\two"].map(workspace => ({
+    id: "SAME", workspace, board: { status: "todo" }, slices: [], threads: [], votes: [],
+    artifacts: { ticket: artifact, prd: artifact, requirements: artifact, tickets: {} },
+    docsReview: {}, docs: {},
+  }));
+  const settle = () => new Promise(resolve => setTimeout(resolve, 0));
+  async function start(url) {
+    const dom = new JSDOM(read("./ui.html"), { url, runScripts: "outside-only" });
+    t.after(() => dom.window.close());
+    const { window } = dom;
+    window.fetch = async () => ({ ok: true, json: async () => JSON.parse(JSON.stringify(tickets)) });
+    window.setInterval = () => 0;
+    window.HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+    window.HTMLDialogElement.prototype.close = function () {
+      this.open = false;
+      window.setTimeout(() => this.dispatchEvent(new window.Event("close")), 0);
+    };
+    for (const file of ["./vendor/marked.js", "./vendor/purify.min.js", "./ui.js"]) window.eval(read(file));
+    await settle();
+    return window;
+  }
+  const window = await start("http://localhost/");
+  const { document } = window;
+  document.querySelector('[data-view="inbox"]').click();
+  assert.equal(new URL(window.location.href).searchParams.get("view"), "inbox");
+  document.querySelector('[data-view="board"]').click();
+  [...document.querySelectorAll(".card-open")].find(card => card.textContent.includes("two")).click();
+  assert.equal(new URL(window.location.href).searchParams.get("workspace"), "C:\\two");
+  assert.equal(new URL(window.location.href).searchParams.get("ticket"), "SAME");
+  document.querySelector('[data-tab="1"]').click();
+  assert.equal(new URL(window.location.href).searchParams.get("tab"), "prd");
+  const reloaded = await start(window.location.href);
+  assert.equal(reloaded.document.querySelector("#detail").open, true);
+  assert.match(reloaded.document.querySelector("#modal-title").textContent, /two/);
+  assert.equal(reloaded.document.querySelector('[data-tab="1"]').classList.contains("on"), true);
+
+  async function travel(direction) {
+    await new Promise(resolve => {
+      window.addEventListener("popstate", resolve, { once: true });
+      window.history[direction]();
+    });
+    await settle();
+  }
+  await travel("back");
+  assert.equal(document.querySelector('[data-tab="-1"]').classList.contains("on"), true);
+  await travel("back");
+  assert.equal(document.querySelector("#detail").open, false);
+  await travel("forward");
+  assert.equal(document.querySelector("#detail").open, true);
+  assert.match(document.querySelector("#modal-title").textContent, /two/);
+  await travel("forward");
+  assert.equal(document.querySelector('[data-tab="1"]').classList.contains("on"), true);
+  document.querySelector("#close").click();
+  await settle();
+  assert.equal(new URL(window.location.href).searchParams.has("ticket"), false);
+  assert.match(document.activeElement.textContent, /two/);
+  await travel("back");
+  assert.equal(document.querySelector("#detail").open, true);
+  assert.equal(document.querySelector('[data-tab="1"]').classList.contains("on"), true);
+
+  const missing = await start("http://localhost/?workspace=C%3A%5Cmissing&ticket=SAME&tab=prd");
+  assert.equal(missing.document.querySelector("#detail").open, false);
+  assert.equal(missing.document.querySelectorAll(".card-open").length, 2);
+});
+
+test("changed files can be collapsed and reviewed until their diff changes", { skip: !supportsDomTest }, async (t) => {
+  const { JSDOM } = await import("jsdom");
+  const read = (file) => readFileSync(new URL(file, import.meta.url), "utf8");
+  const dom = new JSDOM(read("./ui.html"), { url: "http://localhost/", runScripts: "outside-only" });
+  t.after(() => dom.window.close());
+  const { window } = dom, { document } = window;
+  window.TextEncoder = TextEncoder;
+  Object.defineProperty(window.crypto, "subtle", { value: webcrypto.subtle });
+  window.setInterval = () => 0;
+  window.HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  window.HTMLElement.prototype.scrollIntoView = function () {};
+  const artifact = { content: "Ticket", fingerprint: null, approved: false };
+  const slice = { id: "S1", title: "Changes", intent: "Change a file", threads: [], votes: [], review: {fingerprint:"review-fingerprint"}, dirty: false,
+    repo:"repo", branch:"feature", base:"main", ship:{remote:"https://example.invalid/repo.git",candidateFingerprint:"ship-fingerprint",approved:false,draft:{title:"Example PR",body:"## Summary\n\n**Description**",draft:true}},
+    diff: "diff --git a/src.txt b/src.txt\n@@ -1 +1 @@\n-old\n+new\n" +
+      "diff --git a/package-lock.json b/package-lock.json\n@@ -1 +1 @@\n-old\n+generated\n" };
+  const ticket = { id: "TICKET-1", board: { status: "review" }, slices: [slice], threads: [], votes: [],
+    artifacts: { ticket: artifact, prd: {}, requirements: {}, tickets: {} }, docsReview: {}, docs: {}, checklist: [], slicePlan: [] };
+  const proposed = { ...ticket, id:"DRAFT-1", board:{status:"proposed"}, proposal:{title:"Draft",parent:"TICKET-1"}, slices:[], threads:[] };
+  const moves = [], shipRequests = [];
+  window.fetch = async (path,options) => {
+    if(path==="/api/board"&&options?.method==="POST"){
+      const body=JSON.parse(options.body);moves.push(body);ticket.board.status=body.status;
+    }
+    if(path==="/api/approve-and-ship"&&options?.method==="POST")shipRequests.push(JSON.parse(options.body));
+    return { ok: true, json: async () => JSON.parse(JSON.stringify([ticket,proposed])) };
+  };
+  for (const file of ["./vendor/marked.js", "./vendor/purify.min.js", "./ui.js"]) window.eval(read(file));
+  const wait = () => new Promise(resolve => setTimeout(resolve, 30));
+  await wait();
+  document.querySelector("#theme").click();
+  assert.equal(document.documentElement.dataset.theme, "dark");
+  assert.equal(document.querySelector("#theme").getAttribute("aria-label"), "Switch to light mode");
+  assert.equal(window.localStorage.getItem("landscape.theme"), "dark");
+  document.querySelector("#theme").click();
+  const search = document.querySelector("#board-search");
+  search.value = "missing";
+  search.dispatchEvent(new window.Event("input", { bubbles: true }));
+  assert.equal(document.querySelector('[data-t="TICKET-1"]'), null);
+  search.value = "ticket";
+  search.dispatchEvent(new window.Event("input", { bubbles: true }));
+  assert.ok(document.querySelector('[data-t="TICKET-1"]'));
+  assert.equal(document.querySelector('[data-t="DRAFT-1"]'), null);
+  assert.equal(document.querySelector('[data-column="proposed"]'), null);
+  assert.equal(document.querySelector('[data-move]'), null);
+  assert.equal(document.querySelector('[data-conversation]'), null);
+  const card = document.querySelector('[data-card="TICKET-1"]');
+  for(const key of [" ","ArrowLeft","Enter"])card.dispatchEvent(new window.KeyboardEvent("keydown",{key,bubbles:true}));
+  await wait();
+  assert.deepEqual(moves[0],{ticket:"TICKET-1",status:"in-progress",expected:"review"});
+  document.querySelector('[data-t="TICKET-1"]').click();
+  assert.match(document.querySelector("#content").textContent, /Change a file/);
+  assert.equal(document.querySelector(".overview-actions"), null);
+  document.querySelector('[data-tab="4"]').click();
+  await wait();
+  assert.equal(document.querySelector("#sel"), null);
+  assert.equal(document.querySelector("#ok"), null);
+  assert.equal(document.querySelector("#approve-ship").textContent, "Approve and push PR");
+  assert.match(document.querySelector(".ship-review").textContent, /example\.invalid\/repo\.git/);
+  assert.equal(document.querySelector(".ship-review h4").textContent, "Example PR");
+  assert.equal(document.querySelector(".ship-review strong").textContent, "Description");
+  document.querySelector("#approve-ship").click();
+  await wait();
+  assert.deepEqual(shipRequests[0],{ticket:"TICKET-1",sliceId:"S1",phase:"code",reviewFingerprint:"review-fingerprint",shipFingerprint:"ship-fingerprint"});
+  const first = document.querySelector("#diff-file-0"), generated = document.querySelector("#diff-file-1");
+  assert.equal(first.open, true);
+  assert.equal(generated.open, false);
+  first.open = false;
+  first.dispatchEvent(new window.Event("toggle"));
+  document.querySelector('[data-review-file="0"]').click();
+  await wait();
+  assert.equal(document.querySelector('[data-review-file="0"]').getAttribute("aria-pressed"), "true");
+  assert.match(document.querySelector("#review-progress").textContent, /1 of 2/);
+  const filter = document.querySelector("#file-filter");
+  filter.value = "unreviewed";
+  filter.dispatchEvent(new window.Event("change", { bubbles: true }));
+  assert.equal(document.querySelector("#diff-file-0").hidden, true);
+  assert.equal(document.querySelector("#diff-file-1").hidden, false);
+  filter.value = "all";
+  filter.dispatchEvent(new window.Event("change", { bubbles: true }));
+  window.eval("renderContent()");
+  await wait();
+  assert.equal(document.querySelector("#diff-file-0").open, false);
+  assert.equal(document.querySelector('[data-review-file="0"]').getAttribute("aria-pressed"), "true");
+  slice.diff = slice.diff.replace("diff --git a/src.txt b/src.txt\n", "diff --git a/src.txt b/src.txt\nindex 1111111..2222222 100644\n");
+  await window.eval("poll()");
+  await wait();
+  assert.equal(document.querySelector('[data-review-file="0"]').getAttribute("aria-pressed"), "false");
+  document.querySelector('[data-review-file="0"]').click();
+  await wait();
+  slice.diff = slice.diff.replace("+new", "+changed again");
+  await window.eval("poll()");
+  await wait();
+  assert.equal(document.querySelector('[data-review-file="0"]').getAttribute("aria-pressed"), "false");
+  document.querySelector('[data-jump-file="1"]').click();
+  assert.equal(document.querySelector("#diff-file-1").open, true);
+});
+
+test("board indicators and pending writes reflect server outcomes", { skip: !supportsDomTest }, async (t) => {
+  const { JSDOM } = await import("jsdom");
+  const read = (file) => readFileSync(new URL(file, import.meta.url), "utf8");
+  const dom = new JSDOM(read("./ui.html"), { url: "http://localhost/", runScripts: "outside-only" });
+  t.after(() => dom.window.close());
+  const { window } = dom, { document } = window;
+  window.TextEncoder = TextEncoder;
+  Object.defineProperty(window.crypto, "subtle", { value: webcrypto.subtle });
+  window.setInterval = () => 0;
+  window.HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  window.HTMLElement.prototype.scrollIntoView = function () {};
+  const slice = { id:"S1", threads:[], votes:[], review:{fingerprint:"review",approved:false}, ship:{candidateFingerprint:"ship"}, dirty:false,
+    diff:"diff --git a/a.txt b/a.txt\n@@ -1 +1 @@\n-old\n+new\n" };
+  const ticket = { id:"TICKET-1", board:{status:"review"}, slices:[slice], threads:[], votes:[],
+    artifacts:{ticket:{content:"Ticket"},prd:{},requirements:{},tickets:{}}, docsReview:{}, docs:{}, checklist:[] };
+  const writes = [];
+  window.fetch = (path,options) => {
+    if(options?.method==="POST")return new Promise(resolve=>writes.push({path,body:JSON.parse(options.body),resolve}));
+    return Promise.resolve({ok:true,json:async()=>JSON.parse(JSON.stringify([ticket]))});
+  };
+  for(const file of ["./vendor/marked.js","./vendor/purify.min.js","./ui.js"])window.eval(read(file));
+  const wait=()=>new Promise(resolve=>setTimeout(resolve,20));
+  await wait();
+  assert.match(document.querySelector('[data-card="TICKET-1"]').textContent,/Review needed/);
+  const card=document.querySelector('[data-card="TICKET-1"]');
+  for(const key of [" ","ArrowLeft","Enter"])card.dispatchEvent(new window.KeyboardEvent("keydown",{key,bubbles:true}));
+  assert.match(document.querySelector('[data-card="TICKET-1"]').textContent,/Moving to In progress/);
+  assert.equal(document.querySelector('[data-card="TICKET-1"]').getAttribute("aria-busy"),"true");
+  ticket.board.status="in-progress";
+  writes[0].resolve({ok:true});
+  await wait();
+  assert.equal(document.querySelector('[data-card="TICKET-1"]').getAttribute("aria-busy"),null);
+  ticket.board={status:"blocked",reason:"Repository checks are not configured."};
+  await window.eval("poll()");
+  assert.match(document.querySelector('[data-card="TICKET-1"]').textContent,/Blocked/);
+  assert.match(document.querySelector('[data-card="TICKET-1"]').textContent,/Repository checks are not configured/);
+  document.querySelector('[data-t="TICKET-1"]').click();
+  assert.match(document.querySelector(".overview-status").textContent,/Repository checks are not configured/);
+  ticket.board={status:"in-progress"};
+  await window.eval("poll()");
+  document.querySelector('[data-tab="4"]').click();
+  document.querySelector("#approve-ship").click();
+  assert.equal(document.querySelector("#approve-ship").textContent,"Saving approval…");
+  assert.equal(document.querySelector("#approve-ship").disabled,true);
+  assert.equal(document.querySelector("#rc").disabled,true);
+  window.eval("renderContent()");
+  assert.equal(document.querySelector("#approve-ship").disabled,true);
+  document.querySelector("#approve-ship").click();
+  assert.equal(writes.length,2);
+  writes[1].resolve({ok:false,text:async()=>"Review changed"});
+  await wait();
+  assert.match(document.querySelector("#modal-error").textContent,/Review changed/);
+  assert.equal(document.querySelector("#approve-ship").disabled,false);
+  document.querySelector("#approve-ship").click();
+  slice.review.approved=true;
+  slice.ship.fingerprint="ship";
+  slice.ship.approved=true;
+  writes[2].resolve({ok:true});
+  await wait();
+  assert.match(document.querySelector("#modal-status").textContent,/Saved/);
+  assert.match(document.querySelector('[data-card="TICKET-1"]').textContent,/Push approved/);
+  ticket.threads.push({id:"T1",target:"work|general",status:"open",messages:[{role:"agent",author:"agent",body:"Please reply",at:"now"}]});
+  await window.eval("poll()");
+  assert.match(document.querySelector('[data-card="TICKET-1"]').textContent,/Push approved/);
+  assert.match(document.querySelector('[data-card="TICKET-1"]').textContent,/Agent replied/);
+  const input=document.querySelector("#general-comment");
+  input.value="Question";
+  input.dispatchEvent(new window.Event("input",{bubbles:true}));
+  for(let i=0;i<2;i++)input.dispatchEvent(new window.KeyboardEvent("keydown",{key:"Enter",ctrlKey:true,bubbles:true}));
+  assert.equal(writes.length,4);
+  assert.equal(document.querySelector("#send-comment").textContent,"Posting…");
+  writes[3].resolve({ok:false,text:async()=>"Please retry"});
+  await wait();
+  assert.equal(document.querySelector("#general-comment").value,"Question");
+  assert.equal(document.querySelector("#send-comment").disabled,false);
+  ticket.board.status="todo";slice.review={};slice.ship={};
+  await window.eval("poll()");
+  assert.match(document.querySelector('[data-card="TICKET-1"]').textContent,/Review not ready/);
+  await wait();
 });
 
 test("knowledge is excluded from ticket state and rejected as a ticket ID", (t) => {
@@ -68,8 +467,8 @@ test("UI and chat share approvals while keeping tickets independent", async (t) 
     "02-prd.md": "PRD",
     "03-requirements.md": "Requirements",
     "03b-tickets.md": "Proposed ticket",
-    "checklist.json": "[]",
-    "slices.json": JSON.stringify([{ id: "S1", repo: "repo", base: "main" }]),
+    "checklist.json": JSON.stringify([{ sliceId: "S1", item: "Verify", status: "done" }]),
+    "slices.json": JSON.stringify([{ id: "S1", repo: "repo", branch: "feature", base: "main" }]),
   })) writeFileSync(join(ticket, file), content);
   mkdirSync(join(ticket, "slices", "S1"), { recursive: true });
   writeFileSync(join(ticket, "slices", "S1", "04-verification.md"), "Verified");
@@ -80,6 +479,7 @@ test("UI and chat share approvals while keeping tickets independent", async (t) 
     assert.equal(result.status, 0, result.stderr);
   };
   git("init", "-b", "main");
+  git("remote", "add", "origin", "https://example.invalid/repo.git");
   writeFileSync(join(repo, "file.txt"), "base\n");
   git("add", "file.txt"); git("commit", "-m", "base");
   git("switch", "-c", "feature");
@@ -87,6 +487,12 @@ test("UI and chat share approvals while keeping tickets independent", async (t) 
   git("commit", "-am", "change");
 
   const cli = (...args) => spawnSync(process.execPath, [fileURLToPath(new URL("./approvals.mjs", import.meta.url)), ...args], { cwd: root, encoding: "utf8" });
+  const slicePlan = readFileSync(join(ticket, "slices.json"), "utf8");
+  writeFileSync(join(ticket, "slices.json"), JSON.stringify([{ id: "S1" }, { id: "S2" }]));
+  const invalidPlan = cli("state", "TICKET-1");
+  assert.notEqual(invalidPlan.status, 0);
+  assert.match(invalidPlan.stderr, /at most one slice/);
+  writeFileSync(join(ticket, "slices.json"), slicePlan);
   const initial = JSON.parse(cli("state", "TICKET-1").stdout);
   assert.equal(cli("artifact", "TICKET-1", "ticket", "PASS", initial.artifacts.ticket.fingerprint).status, 0);
 
@@ -97,7 +503,7 @@ test("UI and chat share approvals while keeping tickets independent", async (t) 
   if (bun) assert.ok(bun.stdout.trim(), "Bun did not report its executable path");
   const server = spawn(bun ? bun.stdout.trim() : "bun", [fileURLToPath(new URL("./ui.ts", import.meta.url))], {
     cwd: root,
-    env: { ...process.env, LANDSCAPE_UI_PORT: "0" },
+    env: { ...process.env, LANDSCAPE_UI_PORT: "0", LANDSCAPE_WORKSPACES_DIR: join(root, "workspaces") },
     stdio: ["ignore", "pipe", "pipe"],
   });
   const stopped = new Promise((resolve) => server.once("close", resolve));
@@ -127,15 +533,21 @@ test("UI and chat share approvals while keeping tickets independent", async (t) 
   });
   assert.equal(invalidHostStatus, 403);
   assert.equal((await fetch(`${base}/api/board`, { method: "POST", headers: { origin: "http://example.com" } })).status, 403);
-  for (const [path, contentType] of [["/", "text/html"], ["/ui.css", "text/css"], ["/ui.js", "text/javascript"]]) {
+  assert.equal((await (await fetch(`${base}/api/info`)).json()).workspace, root);
+  for (const [path, contentType] of [["/", "text/html"], ["/ui.css", "text/css"], ["/ui.js", "text/javascript"], ["/vendor/marked.js", "text/javascript"], ["/vendor/purify.min.js", "text/javascript"]]) {
     const asset = await fetch(`${base}${path}`);
     assert.equal(asset.status, 200);
     assert.match(asset.headers.get("content-type"), new RegExp(contentType));
+    if (path === "/") {
+      const html = await asset.text();
+      assert.match(html, /\/vendor\/marked\.js[\s\S]*\/vendor\/purify\.min\.js[\s\S]*\/ui\.js/);
+    }
   }
   const response = await fetch(`${base}/api/state`);
   assert.equal(response.status, 200);
   assert.deepEqual((await response.json()).map((ticket) => ticket.id).sort(), ["TICKET-1", "TICKET-1-P1", "TICKET-1-P2", "TICKET-2"]);
   const state = async (id = "TICKET-1") => (await (await fetch(`${base}/api/state`)).json()).find((ticket) => ticket.id === id);
+  assert.deepEqual((await state()).slices[0].commits.map((commit) => commit.subject), ["change"]);
   const post = (path, body) => fetch(`${base}${path}`, {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -164,8 +576,25 @@ test("UI and chat share approvals while keeping tickets independent", async (t) 
   assert.equal((await state()).board.status, "review");
   assert.equal((await post("/api/board", { status: "done", expected: "in-progress" })).status, 409);
   assert.equal((await post("/api/board", { status: "invalid", expected: "review" })).status, 400);
-  assert.equal((await post("/api/board", { status: "blocked", expected: "review" })).status, 200);
+  assert.equal(cli("board", "TICKET-1", "blocked", "review", "Repository checks are missing.").status, 0);
   assert.equal((await state()).board.status, "blocked");
+  assert.equal((await state()).board.reason, "Repository checks are missing.");
+  assert.notEqual(cli("ready", "TICKET-1", "prd").status, 0);
+  assert.equal((await post("/api/review", { phase: "docs", vote: "FAIL" })).status, 200);
+  assert.equal((await state()).board.status, "blocked");
+  assert.equal((await post("/api/board", { status: "review", expected: "blocked" })).status, 200);
+  assert.equal((await state()).board.reason, undefined);
+  assert.equal((await post("/api/review", { phase: "docs", vote: "FAIL" })).status, 200);
+  assert.equal((await state()).board.status, "in-progress");
+  assert.notEqual(cli("ready", "TICKET-1", "S1").status, 0);
+  assert.equal(cli("ready", "TICKET-1", "prd").status, 0);
+  assert.equal((await state()).board.status, "review");
+  assert.equal(cli("artifact", "TICKET-1", "prd", "FAIL", "-").status, 0);
+  assert.equal((await state()).board.status, "in-progress");
+  assert.equal((await post("/api/board", { status: "done", expected: "in-progress" })).status, 200);
+  assert.equal((await post("/api/review", { phase: "docs", vote: "FAIL" })).status, 200);
+  assert.equal((await state()).board.status, "done");
+  assert.equal((await post("/api/board", { status: "blocked", expected: "done" })).status, 200);
   assert.equal(current.artifacts.ticket.approved, true);
   assert.equal((await state("TICKET-2")).artifacts.ticket.approved, false);
   assert.equal(cli("artifact", "TICKET-1", "ticket", "FAIL", "-").status, 0);
@@ -183,15 +612,68 @@ test("UI and chat share approvals while keeping tickets independent", async (t) 
     assert.equal((await post("/api/approve", { artifact, fingerprint: current.artifacts[artifact].fingerprint })).status, 200);
   }
   assert.equal((await post("/api/review", { phase: "docs", vote: "PASS", fingerprint: current.docsReview.fingerprint })).status, 200);
+  const prPath = join(ticket, "slices", "S1", "05-pr.json");
+  const prDraft = { title: "Test change", body: "## Summary\n\nA test change.", draft: true };
+  writeFileSync(prPath, JSON.stringify(prDraft));
+  assert.equal((await post("/api/board", { status: "in-progress", expected: "blocked" })).status, 200);
+  writeFileSync(join(ticket, "checklist.json"), JSON.stringify([{ sliceId: "S1", item: "Verify", status: "pending" }]));
+  assert.notEqual(cli("ready", "TICKET-1", "S1").status, 0);
+  writeFileSync(join(ticket, "checklist.json"), JSON.stringify([{ sliceId: "S1", item: "Verify", status: "done" }]));
+  assert.equal(cli("ready", "TICKET-1", "S1").status, 0);
+  assert.equal((await state()).board.status, "review");
+  const ready = (await state()).slices[0];
+  assert.equal(ready.review.approved, false);
+  assert.ok(ready.ship.candidateFingerprint);
+  writeFileSync(prPath, JSON.stringify({ ...prDraft, body: "Changed after display" }));
+  assert.equal((await post("/api/approve-and-ship", { sliceId: "S1", reviewFingerprint: ready.review.fingerprint, shipFingerprint: ready.ship.candidateFingerprint })).status, 409);
+  assert.equal((await state()).slices[0].review.approved, false);
+  writeFileSync(prPath, JSON.stringify(prDraft));
+  assert.equal((await post("/api/approve-and-ship", { sliceId: "S1", reviewFingerprint: ready.review.fingerprint, shipFingerprint: ready.ship.candidateFingerprint })).status, 200);
+  assert.equal((await state()).slices[0].review.approved, true);
+  assert.equal((await state()).slices[0].ship.approved, true);
+  assert.equal((await post("/api/board", { status: "blocked", expected: "review" })).status, 200);
+  assert.equal((await state()).slices[0].ship.fingerprint, null);
   assert.equal(cli("review", "TICKET-1", "code", "PASS", current.slices[0].review.fingerprint, "S1").status, 0);
   current = await state();
   assert.equal(current.docsReview.approved, true);
   assert.equal(current.slices[0].review.approved, true);
-  assert.equal((await post("/api/thread", { phase: "docs", target: "req|L1", anchor: "Requirements", body: "Clarify this line" })).status, 200);
+  assert.match(current.slices[0].ship.blocker, /blocked/);
+  assert.equal((await post("/api/ship-approval", { sliceId: "S1", fingerprint: "invalid" })).status, 409);
+  assert.equal((await post("/api/board", { status: "review", expected: "blocked" })).status, 200);
+  const shipping = (await state()).slices[0].ship;
+  assert.equal(shipping.approved, true);
+  assert.deepEqual(shipping.draft, prDraft);
+  assert.ok(shipping.fingerprint);
+  assert.equal((await post("/api/ship-approval", { sliceId: "S1", fingerprint: shipping.fingerprint })).status, 200);
+  assert.equal((await state()).slices[0].ship.approved, true);
+  assert.equal((await post("/api/board", { status: "done", expected: "review" })).status, 200);
+  assert.equal((await state()).slices[0].ship.approved, true);
+  assert.equal((await post("/api/ship-approval", { sliceId: "S1", fingerprint: shipping.fingerprint })).status, 409);
+  assert.equal((await post("/api/board", { status: "review", expected: "done" })).status, 200);
+  git("remote", "set-url", "--push", "origin", "https://user:password@example.invalid/another.git");
+  const changedRemote = (await state()).slices[0].ship;
+  assert.equal(changedRemote.approved, false);
+  assert.equal(changedRemote.remote, "https://example.invalid/another.git");
+  git("config", "--unset", "remote.origin.pushurl");
+  writeFileSync(join(repo, "file.txt"), "uncommitted\n");
+  assert.equal((await state()).slices[0].ship.fingerprint, null);
+  writeFileSync(join(repo, "file.txt"), "change\n");
+  writeFileSync(prPath, JSON.stringify({ ...prDraft, body: "Changed body" }));
+  assert.equal((await state()).slices[0].ship.approved, false);
+  assert.equal((await post("/api/ship-approval", { sliceId: "S1", fingerprint: shipping.fingerprint })).status, 409);
+  writeFileSync(prPath, JSON.stringify(prDraft));
+  const docsThread = await post("/api/thread", { phase: "docs", target: "req|L1", anchor: "Requirements", body: "Clarify this line" });
+  assert.equal(docsThread.status, 200);
+  assert.equal((await state()).board.status, "in-progress");
+  assert.equal((await post("/api/board", { status: "review", expected: "in-progress" })).status, 200);
+  assert.equal((await post("/api/thread", { phase: "docs", threadId: (await docsThread.json()).id, resolved: true })).status, 200);
+  assert.equal((await state()).board.status, "review");
   assert.equal((await state()).threads[0].anchor, "Requirements");
   assert.equal((await post("/api/thread", { phase: "code", sliceId: "S1", target: "file.txt:1", anchor: "+change", body: "Check this change" })).status, 200);
+  assert.equal((await state()).board.status, "in-progress");
   assert.equal((await state()).slices[0].threads[0].anchor, "+change");
   assert.equal((await state()).slices[0].review.approved, false);
+  assert.equal((await state()).slices[0].ship.approved, false);
   writeFileSync(join(ticket, "03-requirements.md"), "Changed requirements");
   writeFileSync(join(ticket, "slices", "S1", "04-verification.md"), "Changed verification");
   const changed = await state();
@@ -203,8 +685,27 @@ test("UI and chat share approvals while keeping tickets independent", async (t) 
   assert.equal((await post("/api/review", { phase: "code", sliceId: "S1", vote: "PASS", fingerprint: current.slices[0].review.fingerprint })).status, 409);
   assert.notEqual(cli("review", "TICKET-1", "code", "PASS", current.slices[0].review.fingerprint, "S1").status, 0);
   writeFileSync(join(repo, "file.txt"), "uncommitted change\n");
-  assert.equal((await state()).slices[0].review.fingerprint, null);
+  git("add", "file.txt");
+  writeFileSync(join(repo, "file.txt"), "uncommitted change\nmore work\n");
+  writeFileSync(join(repo, "new.txt"), "untracked change\n");
+  const workingSlice = (await state()).slices[0];
+  assert.equal(workingSlice.dirty, true);
+  assert.match(workingSlice.diff, /\+uncommitted change/);
+  assert.match(workingSlice.diff, /\+more work/);
+  assert.deepEqual(workingSlice.untracked, ["new.txt"]);
+  assert.doesNotMatch(workingSlice.diff, /\+untracked change/);
+  assert.equal(workingSlice.review.fingerprint, null);
   assert.equal((await post("/api/review", { phase: "code", sliceId: "S1", vote: "PASS", fingerprint: current.slices[0].review.fingerprint })).status, 409);
+  git("add", "new.txt");
+  assert.match((await state()).slices[0].diff, /\+untracked change/);
+  git("add", "file.txt");
+  git("commit", "-m", "finish change");
+  const cleanSlice = (await state()).slices[0];
+  assert.equal(cleanSlice.dirty, false);
+  assert.deepEqual(cleanSlice.commits.map((commit) => commit.subject), ["finish change", "change"]);
+  assert.ok(cleanSlice.review.fingerprint);
+  assert.equal((await post("/api/review", { phase: "code", sliceId: "S1", vote: "PASS", fingerprint: cleanSlice.review.fingerprint })).status, 200);
+  assert.equal((await state()).slices[0].review.approved, true);
   for (const [path, body] of [
     ["/api/thread", { ticket: "Tend", phase: "docs", target: "x", body: "test" }],
     ["/api/review", { ticket: "tend", phase: "docs", vote: "PASS" }],
@@ -219,4 +720,80 @@ test("UI and chat share approvals while keeping tickets independent", async (t) 
   server.kill();
   await stopped;
   assert.equal(JSON.parse(cli("state", "TICKET-1").stdout).artifacts.prd.approved, true);
+});
+
+test("global UI routes duplicate ticket IDs to their registered workspaces", async (t) => {
+  const root = mkdtempSync(join(tmpdir(), "landscape-global-"));
+  const first = join(root, "first"), second = join(root, "second");
+  for (const workspace of [first, second]) {
+    const ticket = join(workspace, ".landscape", "SAME");
+    mkdirSync(ticket, { recursive: true });
+    writeFileSync(join(ticket, "00-ticket.md"), workspace);
+  }
+  const secondTicket = join(second, ".landscape", "SAME");
+  const repo = join(second, "repo");
+  mkdirSync(repo);
+  const git = (...args) => {
+    const result = spawnSync("git", ["-C", repo, "-c", "commit.gpgsign=false", "-c", "user.name=Test", "-c", "user.email=test@example.com", ...args], { encoding: "utf8" });
+    assert.equal(result.status, 0, result.stderr);
+  };
+  git("init", "-b", "main");
+  writeFileSync(join(repo, "file.txt"), "base\n");
+  git("add", "file.txt"); git("commit", "-m", "base");
+  git("switch", "-c", "feature");
+  writeFileSync(join(repo, "file.txt"), "change\n");
+  git("commit", "-am", "change");
+  writeFileSync(join(secondTicket, "slices.json"), JSON.stringify([{ id: "S1", repo: "repo", branch: "feature", base: "main" }]));
+  writeFileSync(join(secondTicket, "checklist.json"), "[]");
+  mkdirSync(join(secondTicket, "slices", "S1"), { recursive: true });
+  writeFileSync(join(secondTicket, "slices", "S1", "04-verification.md"), "Verified");
+  const registry = join(root, "registry");
+  const env = { ...process.env, LANDSCAPE_UI_PORT: "0", LANDSCAPE_WORKSPACES_DIR: registry };
+  const bun = process.platform === "win32"
+    ? spawnSync(process.env.ComSpec, ["/d", "/s", "/c", 'bun -e "console.log(process.execPath)"'], { encoding: "utf8", windowsVerbatimArguments: true }).stdout.trim()
+    : "bun";
+  const server = spawn(bun, [fileURLToPath(new URL("./ui.ts", import.meta.url))], { cwd: first, env, stdio: ["ignore", "pipe", "pipe"] });
+  const stopped = new Promise((resolve) => server.once("close", resolve));
+  t.after(async () => {
+    if (server.exitCode === null && server.signalCode === null) server.kill();
+    await stopped;
+    rmSync(root, { recursive: true, force: true });
+  });
+  const base = await new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("UI did not start")), 10_000);
+    server.stdout.once("data", (data) => {
+      clearTimeout(timer);
+      const match = data.toString().match(/http:\/\/localhost:(\d+)/);
+      if (!match) return reject(new Error(`Unexpected UI startup output: ${data}`));
+      resolve(`http://127.0.0.1:${match[1]}`);
+    });
+    server.once("error", reject);
+  });
+  const registration = spawnSync(process.execPath, [fileURLToPath(new URL("./workspaces.mjs", import.meta.url)), "register", second], { env, encoding: "utf8" });
+  assert.equal(registration.status, 0, registration.stderr);
+  const info = await (await fetch(`${base}/api/info`)).json();
+  assert.equal(info.global, true);
+  assert.equal(info.workspaces.length, 2);
+  const discovery = spawnSync(process.execPath, [fileURLToPath(new URL("./workspaces.mjs", import.meta.url)), "ui"], { env, encoding: "utf8" });
+  assert.equal(discovery.status, 0, discovery.stderr);
+  assert.equal(discovery.stdout.trim(), base);
+  const tickets = await (await fetch(`${base}/api/state`)).json();
+  assert.equal(tickets.length, 2);
+  assert.deepEqual(tickets.map((ticket) => ticket.id), ["SAME", "SAME"]);
+  const [one, two] = [tickets.find((ticket) => ticket.workspace.endsWith("first")), tickets.find((ticket) => ticket.workspace.endsWith("second"))];
+  assert.equal(one.slices.length, 0);
+  assert.ok(two.slices[0].review.fingerprint);
+  assert.match(two.slices[0].diff, /\+change/);
+  const post = (body) => fetch(`${base}/api/board`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  assert.equal((await post({ ticket: "SAME", status: "review", expected: "todo" })).status, 400);
+  assert.equal((await post({ workspace: root, ticket: "SAME", status: "review", expected: "todo" })).status, 400);
+  assert.equal((await post({ workspace: two.workspace, ticket: "SAME", status: "review", expected: "todo" })).status, 200);
+  const updated = await (await fetch(`${base}/api/state`)).json();
+  assert.equal(updated.find((ticket) => ticket.workspace === one.workspace).board.status, "todo");
+  assert.equal(updated.find((ticket) => ticket.workspace === two.workspace).board.status, "review");
+  const message = await fetch(`${base}/api/thread`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ workspace: two.workspace, ticket: "SAME", phase: "docs", target: "work|general", body: "Please revise" }) });
+  assert.equal(message.status, 200);
+  const final = await (await fetch(`${base}/api/state`)).json();
+  assert.equal(final.find((ticket) => ticket.workspace === two.workspace).board.status, "in-progress");
+  assert.equal(final.find((ticket) => ticket.workspace === one.workspace).threads.length, 0);
 });

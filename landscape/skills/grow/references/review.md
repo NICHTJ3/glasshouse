@@ -17,6 +17,7 @@ Reviewers independently try to falsify the author's claims within their assigned
 - Also require separate current PRD and engineering requirements and design approvals, and a current document review approval.
 
 ## Code Review Swarm (every slice)
+- Before the human code review, prepare the PR draft described in `ship.md`. Show the draft with the code review. Preparing the draft does not authorize shipping.
 - State the slice `intent` first. Reviewers judge whether the diff achieves it. Reviewers do NOT judge whether the intent is right.
 - Use `git diff --numstat <base>...HEAD` to count files and added plus deleted lines. Exclude lockfiles and snapshots from the size calculation, not from review or risk assessment. Treat binary changes as medium or large. If measurement fails, stop rather than assuming a small diff.
 - Pick reviewers by size and risk. Add matching substantive voice agents.

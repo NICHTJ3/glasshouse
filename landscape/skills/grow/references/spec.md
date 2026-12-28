@@ -12,7 +12,7 @@ Run with the `architect` agent. Follow `<plugin-root>/skills/writing-style/SKILL
 - **tier 2**: Work through these stages separately, using `knowledge/templates/*.template.md`:
   - Draft `02-prd.md` and obtain its approval in chat or the UI.
   - Use the approved PRD to draft the engineering requirements and design document in `03-requirements.md`; cover the technical approach, interfaces, requirements, and applicable operational concerns. Obtain a separate approval.
-  - Use the approved engineering document to draft proposed work, reviewable vertical slices (< ~400 LOC), and a Default-FAIL `checklist.json` tagged by `sliceId`.
+  - Use the approved engineering document to draft proposed work and reviewable vertical slices (< ~400 LOC). Give each slice its own proposed work item and PR. Write a Default-FAIL `checklist.json` tagged by `sliceId`.
   - Check both document approvals again before advancing past the document board. If an upstream document changes, revisit the downstream work and request fresh approval for anything revised.
 
 - Before creating remote tickets or epics in any tier, create local proposals and obtain approval for each parent's proposed children. Check the approval again immediately before creation. If a proposal changes, obtain a new approval.
@@ -26,7 +26,8 @@ Run with the `architect` agent. Follow `<plugin-root>/skills/writing-style/SKILL
 {"parent":"idea-id","type":"epic","title":"Export reports","body":"...","provider":"...","remoteParent":null,"fields":{}}
 ```
 
-- Draft cards appear in Proposed before approval. The parent shows its direct children and approves their exact contents as a group. Each child has its own ticket approval, reviews, feedback, and progress. Moving a card does not approve it.
+- The parent's proposed work shows its direct children and their exact contents for group approval. Drafts do not appear on the board until work starts. Each child has its own applicable reviews, feedback, and progress. Moving a card does not approve it.
+- Each new work item has at most one slice and one PR. Use separate child work items for dependent slices. Record their dependencies and build them in order.
 - If an existing `03b-tickets.md` is present, it can still be read, but remote creation uses the structured proposals and their current approval.
 
 ## `slices.json`

@@ -31,6 +31,7 @@ Read the matching reference under `<plugin-root>/skills/grow/references/` for ea
 | Step | Reference | Agent | Runs for |
 | ---- | ----- | ----- | -------- |
 | 1. Recon and triage | `recon.md` | investigator or orchestrator | all tiers |
+| Bug patterns | `bugs.md` | bug-analyst | when due or requested |
 | 2–3. Grill, PRD, engineering design, slices | `spec.md` | architect | tier 1, 2 |
 | 4. Document board | `review.md` (docs) | board-*, voice | tier 2 |
 | 5a. Build and verify | `build.md` | builder | all tiers |
@@ -50,21 +51,23 @@ Accept a ticket, an epic, or an idea.
 ## Human review
 
 - Chat and the optional UI are available together for every ticket. One UI shows all active tickets on a board; open a card to review it. Each ticket and slice keeps its own approvals and threads.
-- Save the original idea or the fetched ticket's title, body, and link to `00-ticket.md`. For a proposed child, its ticket content comes from `proposal.json`. Present the content and wait for approval before recon or other work. Fetching the source ticket is allowed before this gate.
+- Save the original idea or the fetched ticket's title, body, and link to `00-ticket.md`. Treat this content as an input, not an approval gate. For a proposed child, its content comes from `proposal.json`.
 - For tier 2, approve the PRD before drafting the engineering requirements and design document; approve that document before drafting proposed work and slices. These are separate artifacts and gates. Revisit downstream work if an upstream document changes.
-- Before working on a proposed child, check that its parent currently approves the child in `proposals.json`. Repeat the check up the parent chain; stop on a missing parent, invalid proposal, cycle, or stale approval. Each child also needs its own ticket approval and review gates.
-- At each gate, run `node <plugin-root>/scripts/approvals.mjs state <ticket-id>` from the workspace root. Require `artifacts.ticket.approved`, `artifacts.prd.approved`, `artifacts.requirements.approved`, or `artifacts.tickets.approved` for the relevant artifact; require `docsReview.approved` or the matching slice's `review.approved` for a review gate. Recheck immediately before advancing or creating remote tickets. Missing, stale, or false approval blocks progress.
+- Before working on a proposed child, check that its parent currently approves the child in `proposals.json`. Repeat the check up the parent chain; stop on a missing parent, invalid proposal, cycle, or stale approval. Each child also needs its own applicable review gates.
+- At each gate, run `node <plugin-root>/scripts/approvals.mjs state <ticket-id>` from the workspace root. Require `artifacts.prd.approved`, `artifacts.requirements.approved`, or `artifacts.tickets.approved` for the relevant artifact; require `docsReview.approved` or the matching slice's `review.approved` for a review gate. Recheck immediately before advancing or creating remote tickets. Missing, stale, or false approval blocks progress.
 - The human can approve in the UI or in chat, regardless of whether the UI is open. An approval from either is visible in both. Use UI threads and chat feedback to discuss changes; the human resolves UI threads.
-- For a chat approval, present the current content from `state` and obtain explicit confirmation with `ask_user`. Record the same fingerprint that was presented: `node <plugin-root>/scripts/approvals.mjs artifact <ticket-id> <ticket|prd|requirements|tickets> PASS <fingerprint>` or `node <plugin-root>/scripts/approvals.mjs review <ticket-id> <docs|code> PASS <fingerprint> [slice-id]`. The command rejects changed or missing content. Do not record PASS without explicit approval.
+- For a chat approval, present the current content from `state` and obtain explicit confirmation with `ask_user`. Record the same fingerprint that was presented: `node <plugin-root>/scripts/approvals.mjs artifact <ticket-id> <prd|requirements|tickets> PASS <fingerprint>` or `node <plugin-root>/scripts/approvals.mjs review <ticket-id> <docs|code> PASS <fingerprint> [slice-id]`. The command rejects changed or missing content. Do not record PASS without explicit approval.
 - If the human requests changes in chat, record FAIL for the relevant artifact or review using the same command with `FAIL -` instead of `PASS <fingerprint>`. Address the feedback and request a fresh approval. Revisions also invalidate approvals automatically.
-- While a gate is pending, allow the human to respond in chat or approve in the UI. Recheck shared state after either interaction. If the runtime cannot wait for UI and chat concurrently, pause and ask the human to resume after a UI action; do not require a second approval or infer one from a running server.
-- Shipping still needs a separate `ask_user` confirmation; review approval does not authorize a push or PR.
+- While the UI is in use, run the session monitor described below. Keep chat available. Recheck shared state after a UI or chat interaction. Never infer approval from a monitor event or a running server.
+- Shipping needs explicit approval for the exact push and PR. The UI can record code review and shipping approval in one action. A code review approval alone does not authorize shipping. Follow `references/ship.md` for UI or chat approval.
 
 ## Ticket board
 
-- Each ticket's board status is stored in `.landscape/<ticket-id>/board.json`. A new source ticket starts in Todo; a proposed child starts in Proposed. The human can drag a card; workflow progress updates the same status. Keyboard and touch users can use the card's move buttons.
+- Each work item's board status is stored in `.landscape/<ticket-id>/board.json`. A source item starts in Todo. Proposed children stay in the parent's proposed work until they begin. The human can drag a card. Keyboard users can select a card with Space and choose a status with the arrow keys.
 - Use `node <plugin-root>/scripts/approvals.mjs state <ticket-id>` to read `board.status`. Update it with `node <plugin-root>/scripts/approvals.mjs board <ticket-id> <new-status> <current-status>`; valid values are `proposed`, `todo`, `in-progress`, `review`, `blocked`, and `done`. If the update fails, reread state rather than overwriting another change.
-- Set In progress when starting or revising work, Review when waiting for a human review, and Done only after all slices ship. Set Blocked when work cannot proceed and explain the blocker in chat. Check status before each step; if the human moves a ticket to Blocked, pause that ticket until the human moves it out or explicitly clears the blocker.
+- Set In progress when starting or revising work, Review when waiting for a human review, and Done only after all slices ship. When work cannot proceed, run `node <plugin-root>/scripts/approvals.mjs board <ticket-id> blocked <current-status> "<blocker-reason>"`. Explain the blocker in chat too. Check status before each step; if the human moves a ticket to Blocked, pause that ticket until the human moves it out or explicitly clears the blocker.
+- After completing the work for a human gate, immediately run `node <plugin-root>/scripts/approvals.mjs ready <ticket-id> <prd|requirements|tickets|docs|slice-id>`. For a code gate, complete verification and the required agent reviews first. Prepare the PR draft before this command. The command checks the gate content and moves the item to Review. It does not approve the gate.
+- New UI feedback and FAIL votes move Review to In progress. For chat feedback, record FAIL as described above. Address the feedback and run `ready` again when the work is ready. Do not move Blocked or Done automatically.
 - Board moves are progress indicators, not approvals or permission to ship. Never skip a gate because a card was moved.
 
 Configure global models and reasoning through `/landscape:grow setup` before the first ticket. After recon identifies the affected repos, follow the selected-repository checks section of `references/setup.md` for each repo before building.
@@ -72,7 +75,7 @@ Configure global models and reasoning through `/landscape:grow setup` before the
 ## Commands
 
 - `/landscape:grow status`: Print a markdown table of active `.landscape/*` tickets, tiers, slice progress, and pending gates. Exclude `.landscape/tend/` and `.landscape/knowledge/`. Stop.
-- `/landscape:grow ui`: If port 4310 is closed, start `bun run <plugin-root>/scripts/ui.ts` in the background. Print `http://localhost:4310`. Stop.
+- `/landscape:grow ui`: Start or reuse the UI for the current workspace and start the session monitor described below. Print the UI URL.
 - `/landscape:grow abort <ticket-id>`:
   - Reject `tend` and `knowledge` in any letter case; they are not tickets.
   - Run `git worktree remove --force` on `.landscape/<ticket-id>/worktrees/*`.
@@ -87,7 +90,23 @@ Configure global models and reasoning through `/landscape:grow setup` before the
 
 On startup, inspect `.landscape/<ticket-id>/`. Skip each completed step whose artifacts exist and whose gates passed. If `--fresh` is passed, do NOT skip.
 
+When the workspace has a `.landscape` directory, run `node <plugin-root>/scripts/workspaces.mjs register <workspace-root>`. This registers its work items with the global UI.
+
 Run the `tend` skill to investigate recurring mistakes or change local rules.
+
+## UI session monitor
+
+The UI server and the agent monitor have different lifetimes. A running server does not mean an agent is listening.
+
+1. Register the current workspace with `node <plugin-root>/scripts/workspaces.mjs register <workspace-root>`. Run `node <plugin-root>/scripts/workspaces.mjs ui` to discover a running global UI. This command checks the server and its registry. If no global UI is available and an older server occupies the port, leave the older server running and choose a free port.
+2. Start the global UI server as a detached service when needed. Set `LANDSCAPE_UI_PORT` to the chosen port. Verify `/api/info` and `/api/state` respond. Check that the current workspace appears in `workspaces`.
+3. Use a unique cursor file in the current agent session's private state directory. From the workspace root, start `node <plugin-root>/scripts/wait-for-ui.mjs --cursor <session-cursor> --timeout 300` as an attached background command. Use a runtime that notifies the agent when the command exits. Run one monitor per workspace session.
+4. After the monitor starts, read current approvals, board status, and open feedback. This closes the gap between opening the UI and starting the monitor. Resume any currently approved shipping work without waiting for a new event. Address unanswered human messages and append agent replies. Only the human resolves threads.
+5. On exit 0, read the reported events and current state. For feedback, inspect all human messages in the thread. An agent reply may precede a concurrent human message. Address feedback and run `ready` after verification and required reviews. When a review passes, advance to the next gate. For a current ship approval, immediately follow `references/ship.md` without another prompt. Recheck all gates before each remote action. Re-arm the monitor with the same cursor after handling the events.
+6. On exit 2, check any pending merge that the human explicitly requested. Re-arm the monitor while the UI session remains active. Never run multiple waits with the same cursor.
+7. If the runtime cannot deliver background completion notifications, tell the human automatic monitoring is unavailable. Check feedback and approvals when the human resumes the session. Stop the monitor when the UI session ends. Do not stop a server owned by another session.
+
+The monitor reports new human messages, unanswered messages, thread status changes, board moves, and approval writes. It does not approve, push, create PRs, or interrupt a running tool. Unanswered messages remain pending until an agent replies or the human resolves them. If a message cannot be addressed, explain the blocker instead of repeatedly restarting the monitor.
 
 ## Agent Settings
 
@@ -105,6 +124,7 @@ At the first ticket in each session, ask whether the human allows per-task effor
 - Give each agent a self-contained goal, bounded scope, file pointers, output path, verification requirements, and expected result. For parallel work, give each worker its own writable output. Wait for every required result; a missing or failed result is not a pass.
 - Use a fresh agent for independent work. Reuse an agent when its retained context is useful; give a fresh retry the original brief, feedback, and prior results.
 - Select the smallest applicable reviewer set using `review.md`. Never skip required approvals or verification to save tokens.
+- After a bug is recorded, check the repository register. Start `bug-analyst` when a pattern review is due or a pattern is suspected. If the agent is unavailable, the orchestrator follows `bugs.md`. The analyst writes its full artifact to the repository bug register.
 
 ## Feedback Threads
 
@@ -119,4 +139,4 @@ Humans and agents discuss work in threads. Threads persist in `threads.json`.
 
 ## Agent Rule
 
-Every sub-agent MUST return a 1–2 sentence status summary. Every sub-agent MUST write full artifacts to `.landscape/<ticket-id>/`.
+Every sub-agent MUST return a 1–2 sentence status summary. Write full artifacts to `.landscape/<ticket-id>/`. The bug analyst writes its artifact to the repository bug register.

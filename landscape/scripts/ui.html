@@ -1,10 +1,17 @@
-<!doctype html><html><head><meta charset="utf-8"><title>Landscape</title>
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Landscape</title>
 <link rel="stylesheet" href="/ui.css"></head><body>
-<header id="header"><h1>Tickets</h1><nav id="nav" aria-label="Workspace"><button data-view="board">Board</button><button data-view="inbox">Inbox</button></nav><p id="connection" role="status"></p><p id="board-error" class="error" role="alert"></p></header>
+<aside id="sidebar"><div class="brand"><span class="brand-mark" aria-hidden="true">L</span><div><span class="eyebrow">ALL WORKSPACES</span><h1>Landscape</h1></div></div><nav id="nav" aria-label="Workspace"><span class="nav-label">WORKSPACE</span><button data-view="board">Work board</button><button data-view="inbox">Review inbox</button></nav><div id="workspace-stats" aria-label="Workspace summary"></div></aside>
+<div id="workspace"><header id="header"><div class="workspace-heading"><div><h2>Workspace</h2><p>Track work and review changes.</p></div><button id="theme" class="theme-toggle" type="button" aria-label="Switch to dark mode" title="Switch to dark mode"></button></div><p id="connection" role="status"></p><p id="board-error" class="error" role="alert"></p></header>
+<div id="board-tools"><label for="board-search">Find work</label><input id="board-search" type="search" placeholder="Search work"></div>
+<p id="board-status" class="sr-only" role="status"></p>
 <main id="board" aria-label="Ticket board"></main>
-<main id="inbox" aria-label="Review inbox" hidden></main>
+<main id="inbox" aria-label="Review inbox" hidden></main></div>
 <dialog id="detail" aria-labelledby="modal-title">
-  <div class="modal-head"><div><h2 id="modal-title"></h2><div id="parent-link"></div><p id="modal-error" class="error" role="alert"></p></div><button id="close" aria-label="Close ticket">Close</button></div>
-  <div class="modal-body"><div id="main"><div id="top"></div><div id="content"></div></div><aside id="drawer"></aside></div>
+  <div class="detail-shell"><aside class="detail-nav"><button id="close" aria-label="Close ticket">← Workspace</button><p class="nav-label">WORK ITEM</p><nav id="top" aria-label="Work item sections"></nav></aside>
+    <div class="detail-workspace"><div class="modal-head"><div><span class="eyebrow">REVIEW WORKSPACE</span><h2 id="modal-title"></h2><div id="parent-link"></div><p id="modal-error" class="error" role="alert"></p><p id="modal-status" role="status"></p></div><div class="head-actions"><button data-theme-toggle class="theme-toggle" type="button" aria-label="Switch to dark mode" title="Switch to dark mode"></button></div></div>
+      <div class="modal-body"><div id="main"><div id="content"></div></div><aside id="drawer"></aside></div></div>
+  </div>
 </dialog>
+<script src="/vendor/marked.js" defer></script>
+<script src="/vendor/purify.min.js" defer></script>
 <script src="/ui.js" defer></script></body></html>
