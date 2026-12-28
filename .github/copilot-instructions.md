@@ -1,6 +1,6 @@
 Keep the README focused on what the plugins do and how users use them. Put contributor and agent guidance in this file.
 
-Glasshouse changes never require a ticket or POC designation. Always use concise semantic commit subjects, such as `feat: ...`, `fix: ...`, or `chore: ...`, without a ticket prefix. This repository convention overrides the default ticket requirements in git-workflow.
+Glasshouse changes do not require a ticket. Use concise semantic commit subjects, such as `feat: ...`, `fix: ...`, or `chore: ...`, without a ticket prefix.
 
 For Glasshouse only, write short, developer-focused PR descriptions. State the problem and concrete changes. Use at most one lightly themed heading or emoji, but do not use poetic language or metaphors to explain technical behavior. PRs #2 and #9 show the visual theme, not the desired level of detail. Describe changes to existing features as improvements, not new concepts. Include screenshots for UI changes. Keep validation details in the handoff, not the PR description. Do not apply this style to other repositories.
 
