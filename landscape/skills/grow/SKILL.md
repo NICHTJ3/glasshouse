@@ -1,6 +1,6 @@
 ---
 name: grow
-description: Turn a ticket, epic, or idea into reviewed, stacked pull requests. Use for /landscape:grow or to set up, check status, open the UI, learn, or abort.
+description: Turn a ticket, epic, or idea into reviewed, stacked pull requests. Use for /landscape:grow or to check status, open the UI, learn, or abort.
 ---
 
 # Grow

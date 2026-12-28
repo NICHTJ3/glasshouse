@@ -41,7 +41,7 @@ Configure global agent models and reasoning once per user. Re-run to change them
 - In Copilot CLI, merge only the approved agent entries into `subagents.agents` in `${COPILOT_HOME:-~/.copilot}/settings.json`, or guide the human through `/subagents`. These user settings apply beyond Landscape. Preserve unrelated settings and JSONC comments.
 - For another client, use its supported per-agent settings. If it cannot apply a selection, report that limitation instead of claiming the choice took effect.
 - Confirm the effective settings through the runtime. If they cannot be confirmed, report that verification is pending.
-- If the project has no documented way to verify real behavior, record that gap. During a build, use the verification procedure in `build.md`; obtain approval before adding a permanent harness or installing dependencies.
+- If the project has no documented way to verify real behavior, record that gap. During a build, use the verification procedure in `<plugin-root>/skills/grow/references/build.md`; obtain approval before adding a permanent harness or installing dependencies.
 
 ## Private Repository Model Overrides
 
