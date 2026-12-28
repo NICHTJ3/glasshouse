@@ -15,6 +15,7 @@ Read and follow `<plugin-root>/skills/grow/references/ship.md` (ticket, PR, and 
 - Run `node <plugin-root>/scripts/landscape.mjs check <repo>` before pushing or creating a PR.
 - Create approved tickets or epics on the selected provider per `knowledge/ticketing-rules.md`, preserving parent links and recording remote IDs as described in `ship.md`.
 - Push `<slice.branch>`. Open a PR on the selected code hosting provider targeting `<slice.base>`. Use `knowledge/templates/pr.template.md`. Honor Draft or Ready as confirmed.
+- After you create or reuse that pull request, record its URL with the `pull-request` command in `ship.md` before you remove worktrees.
 - Do not write to remote systems beyond the tickets, branches, and PRs approved at the ship gate.
 - Attach voice opinions in a `<details>` block.
 - After all slices ship, remove `.landscape/<ticket-id>/worktrees/*`.

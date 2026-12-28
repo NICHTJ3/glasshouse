@@ -7,6 +7,17 @@ const ROUTE_TABS=["brief","prd","design","proposed","review","verification"];
 const COLUMNS=[["todo","Todo"],["in-progress","In progress"],["review","Review"],["blocked","Blocked"],["done","Done"]];
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function pullRequestAnchor(url){
+  try{
+    const parsed=new URL(url);
+    if(parsed.protocol!=="https:"||parsed.username||parsed.password||parsed.hash||!parsed.hostname)return "";
+    return '<a href="'+esc(parsed.href)+'" target="_blank" rel="noopener noreferrer">'+esc(parsed.href)+"</a>";
+  }catch{return ""}
+}
+function pullRequestRow(url){
+  const link=pullRequestAnchor(url);
+  return link?'<div><dt>Pull request</dt><dd>'+link+"</dd></div>":"";
+}
 const ticketKey=t=>t.workspace?JSON.stringify([t.workspace,t.id]):t.id;
 const workLabel=t=>{
   if(!t.workspace)return "Workspace";
@@ -287,7 +298,7 @@ function overviewHtml(t,s){
   const open=threads().filter(h=>h.status!=="resolved").length;
   const votes=s?.votes||[];
   return '<div class="overview"><section class="overview-main"><h3>Work brief</h3>'+md(t.artifacts.ticket.content,"ticket")+(t.docs.context?'<h3>Context</h3>'+md(t.docs.context,"ctx"):"")+'<p class="eyebrow">WORK</p><h3>'+esc(s?.title||"No work prepared yet")+'</h3><p class="intent">'+esc(s?.intent||"No work intent recorded.")+'</p>'+
-    '<h3>Checklist</h3>'+checklistHtml(t)+generalThreads("work|general","ticket|general")+'</section><aside class="overview-status"><h3>Review status</h3><dl><div><dt>Board</dt><dd>'+esc(t.board?.status||"Unknown")+'</dd></div>'+(t.board?.status==="blocked"&&t.board.reason?'<div><dt>Blocker</dt><dd>'+esc(t.board.reason)+'</dd></div>':"")+'<div><dt>Review</dt><dd>'+esc(s?.review?.approved?"Approved":isDone(t)?"No action needed":s?.review?.blocker||"Not approved")+'</dd></div><div><dt>Open conversations</dt><dd>'+open+'</dd></div></dl>'+
+    '<h3>Checklist</h3>'+checklistHtml(t)+generalThreads("work|general","ticket|general")+'</section><aside class="overview-status"><h3>Review status</h3><dl><div><dt>Board</dt><dd>'+esc(t.board?.status||"Unknown")+'</dd></div>'+(t.board?.status==="blocked"&&t.board.reason?'<div><dt>Blocker</dt><dd>'+esc(t.board.reason)+'</dd></div>':"")+'<div><dt>Review</dt><dd>'+esc(s?.review?.approved?"Approved":isDone(t)?"No action needed":s?.review?.blocker||"Not approved")+'</dd></div>'+pullRequestRow(s?.pullRequest?.url)+'<div><dt>Open conversations</dt><dd>'+open+'</dd></div></dl>'+
     '<h4>Agent reviews</h4>'+(votes.length?'<ul class="vote-list">'+votes.map(v=>'<li><span>'+esc(v.reviewer)+'</span><strong>'+esc(v.vote||v.verdict||"Unknown")+'</strong></li>').join("")+"</ul>":"<p>No agent reviews recorded.</p>")+'</aside></div>';
 }
 function artifact(key,label,docKey){
@@ -392,7 +403,7 @@ function diffHtml(s){
 }
 function shipHtml(s){
   const ship=s.ship,draft=ship?.draft;
-  return '<section class="ship-review"><h3>Push and pull request</h3><dl><div><dt>Repository</dt><dd>'+esc(ship?.remote||s.repo||"Not specified")+'</dd></div><div><dt>Branch</dt><dd>'+esc(s.branch||"Not specified")+'</dd></div><div><dt>Base</dt><dd>'+esc(s.base||"main")+'</dd></div>'+
+  return '<section class="ship-review"><h3>Push and pull request</h3><dl><div><dt>Repository</dt><dd>'+esc(ship?.remote||s.repo||"Not specified")+'</dd></div><div><dt>Branch</dt><dd>'+esc(s.branch||"Not specified")+'</dd></div><div><dt>Base</dt><dd>'+esc(s.base||"main")+'</dd></div>'+pullRequestRow(s.pullRequest?.url)+
     (draft?'<div><dt>PR status</dt><dd>'+(draft.draft?"Draft":"Ready for review")+'</dd></div>':"")+'</dl>'+
     (draft?'<h4>'+esc(draft.title)+'</h4><div class="sec markdown">'+markdownPreview(draft.body)+'</div>':'<p>No pull request draft has been prepared.</p>')+
     '<p class="muted">Approval accepts this review and permits the agent to push this branch and create this pull request. It does not merge the pull request.</p>'+
