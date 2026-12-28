@@ -241,15 +241,21 @@ export function createApprovals(workspace) {
     return { draft: valid ? draft : null, remote: remoteDisplay, fingerprint, candidateFingerprint, approved: !!fingerprint && approval?.fingerprint === fingerprint && approval?.vote === "PASS", blocker };
   }
 
-  function ticketState(ticket) {
+  function ticketState(ticket, isolatePlanError = false) {
     const base = ticketBase(ticket);
-    const slices = slicePlan(base);
+    let slices = [];
+    let planError;
+    try { slices = slicePlan(base); }
+    catch (error) {
+      if (!isolatePlanError || !(error instanceof ApprovalError)) throw error;
+      planError = error.message;
+    }
     const artifacts = Object.fromEntries(Object.keys(artifactFiles).map((key) => [key, artifactState(base, key)]));
     const docsFingerprint = reviewFingerprint(base, "docs");
     const docsVote = json(join(base, "votes", "human.json"));
     return {
       id: ticket,
-      board: boardState(base),
+      board: planError ? { ...boardState(base), error: planError } : boardState(base),
       proposal: proposalState(base),
       proposals: proposalList(base),
       artifacts,
@@ -294,7 +300,8 @@ export function createApprovals(workspace) {
     };
   }
 
-  const state = () => dirs(ROOT).filter(safeTicket).map(ticketState);
+  // The list keeps a work item with an invalid slice plan, so it cannot hide the others.
+  const state = () => dirs(ROOT).filter(safeTicket).map((ticket) => ticketState(ticket, true));
 
   function save(dir, file, out) {
     mkdirSync(dir, { recursive: true });

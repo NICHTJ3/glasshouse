@@ -38,10 +38,11 @@ async function thread(req: Request) {
   const all: any[] = json(file) ?? [];
   const body = typeof b.body === "string" ? b.body.trim() : "";
   const msg = { author: "human", role: "human", body, at: new Date().toISOString() };
-  let t: any;
+  let t: any, reopened = false;
   if (b.threadId) {
     t = all.find((x) => x.id === b.threadId);
     if (!t) return new Response("no such thread", { status: 404 });
+    reopened = t.status === "resolved" && b.resolved === false;
     if (body) t.messages.push(msg);
     if (typeof b.resolved === "boolean") t.status = b.resolved ? "resolved" : "open";
   } else {
@@ -52,7 +53,7 @@ async function thread(req: Request) {
   }
   mkdirSync(dir, { recursive: true });
   writeFileSync(file, JSON.stringify(all, null, 2));
-  if (body) context.approvals.resumeOnFeedback(b.ticket);
+  if (body || reopened) context.approvals.resumeOnFeedback(b.ticket);
   return Response.json(t);
 }
 

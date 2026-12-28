@@ -99,6 +99,7 @@ function cardSummary(t){
   const parent=t.proposal?(t.proposal.type==="epic"?"Epic":"Ticket")+" · Parent: "+t.proposal.parent:"";
   return [t.board.status==="blocked"?t.board.reason:"",parent,count?count+" open "+(count===1?"thread":"threads"):""].filter(Boolean).join("\n");
 }
+const canApproveReview=(t,s)=>t.board.status==="review"&&!!s.review?.fingerprint&&!s.review.approved&&!!s.ship?.candidateFingerprint;
 function cardIndicators(t){
   const items=[];
   const slices=t.slices||[];
@@ -108,12 +109,12 @@ function cardIndicators(t){
     items.push(slices.length&&slices.every(s=>s.ship?.approved)?"Push approved":slices.length&&slices.every(s=>s.review?.approved)?"Review approved":t.docsReview?.approved?"Documents approved":"No approval recorded");
   }else{
     if(slices.some(s=>s.ship?.fingerprint&&!s.ship.approved))items.push("Push approval needed");
-    else if(slices.some(s=>s.review?.fingerprint&&!s.review.approved))items.push("Review needed");
+    else if(slices.some(s=>canApproveReview(t,s)))items.push("Review needed");
     else if(slices.length&&slices.every(s=>s.ship?.approved))items.push("Push approved");
     else if(slices.length&&slices.every(s=>s.review?.approved))items.push("Review approved");
     else if(Object.entries(t.artifacts).some(([key,a])=>key!=="ticket"&&a.fingerprint&&!a.approved&&!(key==="tickets"&&t.proposals?.items?.length===0)))items.push("Document approval needed");
     else if(t.docsReview?.fingerprint&&!t.docsReview.approved)items.push("Document review needed");
-    else if(t.board.status==="review"&&slices.some(s=>s.review?.blocker))items.push("Review blocked");
+    else if(t.board.status==="review"&&slices.some(s=>s.review?.blocker||s.ship?.blocker))items.push("Review blocked");
     else if(t.docsReview?.approved)items.push("Documents approved");
     else items.push("Review not ready");
   }
@@ -151,7 +152,7 @@ function inboxItems(){
     for(const h of t.threads.filter(h=>h.status!=="resolved"))items.push({ticket:ticketKey(t),label:"Feedback · "+h.messages[0]?.body,tab:({"prd":1,"req":2,"tix":3})[h.target.split("|")[0]]??-1,focus:"thread-"+h.id});
     for(const s of t.slices){
       if(s.dirty&&!s.diff.startsWith("# ")&&t.board.status==="review")items.push({ticket:ticketKey(t),label:"Code review · Commit changes before approval",tab:4,slice:s.id});
-      if(s.review.fingerprint&&!s.review.approved)items.push({ticket:ticketKey(t),label:"Code review · Approval needed",tab:4,slice:s.id});
+      if(canApproveReview(t,s))items.push({ticket:ticketKey(t),label:"Code review · Approval needed",tab:4,slice:s.id});
       if(s.ship?.fingerprint&&!s.ship.approved)items.push({ticket:ticketKey(t),label:"Push and PR · Approval needed",tab:4,slice:s.id});
       for(const h of s.threads.filter(h=>h.status!=="resolved"))items.push({ticket:ticketKey(t),label:"Code feedback · "+h.messages[0]?.body,tab:4,slice:s.id,focus:"thread-"+h.id});
     }

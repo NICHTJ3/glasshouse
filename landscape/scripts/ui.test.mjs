@@ -431,6 +431,49 @@ test("board indicators and pending writes reflect server outcomes", { skip: !sup
   await wait();
 });
 
+test("inbox and cards request only possible review approvals", { skip: !supportsDomTest }, async (t) => {
+  const { JSDOM } = await import("jsdom");
+  const read = (file) => readFileSync(new URL(file, import.meta.url), "utf8");
+  const dom = new JSDOM(read("./ui.html"), { url: "http://localhost/", runScripts: "outside-only" });
+  t.after(() => dom.window.close());
+  const { window } = dom, { document } = window;
+  const item = (id, status, ship) => ({ id, board: { status }, threads: [], votes: [], docsReview: {}, docs: {}, checklist: [],
+    artifacts: { ticket: { content: id }, prd: {}, requirements: {}, tickets: {} },
+    slices: [{ id: "S1", threads: [], votes: [], diff: "", dirty: false, review: { fingerprint: "review", approved: false }, ship }] });
+  const tickets = [
+    item("NO-DRAFT", "review", { blocker: "Prepare a pull request draft." }),
+    item("EARLY", "in-progress", { blocker: "Move the work item to Review before approving a push." }),
+    item("READY", "review", { candidateFingerprint: "ship" }),
+  ];
+  window.fetch = async () => ({ ok: true, json: async () => JSON.parse(JSON.stringify(tickets)) });
+  window.setInterval = () => 0;
+  for (const file of ["./vendor/marked.js", "./vendor/purify.min.js", "./ui.js"]) window.eval(read(file));
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  const card = (id) => document.querySelector(`[data-card="${id}"]`).textContent;
+  assert.match(card("NO-DRAFT"), /Review blocked/);
+  assert.match(card("EARLY"), /Review not ready/);
+  assert.match(card("READY"), /Review needed/);
+  assert.deepEqual([...document.querySelectorAll("[data-inbox-ticket]")].map((button) => button.dataset.inboxTicket), ["READY"]);
+});
+
+test("an invalid slice plan does not hide other work items", (t) => {
+  const root = mkdtempSync(join(tmpdir(), "landscape-slice-plan-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  for (const id of ["BROKEN", "VALID"]) mkdirSync(join(root, ".landscape", id), { recursive: true });
+  writeFileSync(join(root, ".landscape", "BROKEN", "slices.json"), JSON.stringify([{ id: "S1" }, { id: "S2" }]));
+  const moduleUrl = new URL("./approvals.mjs", import.meta.url).href;
+  const list = spawnSync(process.execPath, ["--input-type=module", "-e",
+    `import { state } from ${JSON.stringify(moduleUrl)}; console.log(JSON.stringify(state()));`,
+  ], { cwd: root, encoding: "utf8" });
+  assert.equal(list.status, 0, list.stderr);
+  const [broken, valid] = JSON.parse(list.stdout);
+  assert.equal(broken.id, "BROKEN");
+  assert.match(broken.board.error, /at most one slice/);
+  assert.deepEqual(broken.slices, []);
+  assert.equal(valid.id, "VALID");
+  assert.equal(valid.board.error, undefined);
+});
+
 test("knowledge is excluded from ticket state and rejected as a ticket ID", (t) => {
   const root = mkdtempSync(join(tmpdir(), "landscape-ticket-ids-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
@@ -674,6 +717,12 @@ test("UI and chat share approvals while keeping tickets independent", async (t) 
   assert.equal((await post("/api/thread", { phase: "docs", threadId: (await docsThread.json()).id, resolved: true })).status, 200);
   assert.equal((await state()).board.status, "review");
   assert.equal((await state()).threads[0].anchor, "Requirements");
+  const reopen = { phase: "docs", threadId: (await state()).threads[0].id, resolved: false };
+  assert.equal((await post("/api/thread", reopen)).status, 200);
+  assert.equal((await state()).board.status, "in-progress");
+  assert.equal((await post("/api/board", { status: "review", expected: "in-progress" })).status, 200);
+  assert.equal((await post("/api/thread", reopen)).status, 200);
+  assert.equal((await state()).board.status, "review");
   assert.equal((await post("/api/thread", { phase: "code", sliceId: "S1", target: "file.txt:1", anchor: "+change", body: "Check this change" })).status, 200);
   assert.equal((await state()).board.status, "in-progress");
   assert.equal((await state()).slices[0].threads[0].anchor, "+change");
