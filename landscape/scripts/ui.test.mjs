@@ -31,6 +31,57 @@ test("UI accepts local requests on the listening port and rejects others", () =>
 const [nodeMajor, nodeMinor] = process.versions.node.split(".").map(Number);
 const supportsDomTest = (nodeMajor === 20 && nodeMinor >= 19) || (nodeMajor === 22 && nodeMinor >= 12) || nodeMajor >= 24;
 
+// On Windows, "bun" can be a command shim that spawn cannot run.
+function bunPath() {
+  if (process.platform !== "win32") return "bun";
+  const bun = spawnSync(process.env.ComSpec, ["/d", "/s", "/c", 'bun -e "console.log(process.execPath)"'], { encoding: "utf8", windowsVerbatimArguments: true });
+  assert.equal(bun.status, 0, bun.stderr);
+  assert.ok(bun.stdout.trim(), "Bun did not report its executable path");
+  return bun.stdout.trim();
+}
+
+test("UI accepts local requests on port 80 and rejects untrusted hosts and origins", (t) => {
+  const root = mkdtempSync(join(tmpdir(), "landscape-port-80-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const accepted = 404, rejected = 403;
+  const cases = [
+    [80, "GET", { host: "localhost" }, accepted],
+    [80, "GET", { host: "127.0.0.1" }, accepted],
+    [80, "GET", { host: "localhost:80" }, accepted],
+    [80, "POST", { host: "localhost", origin: "http://localhost" }, accepted],
+    [80, "POST", { host: "127.0.0.1", origin: "http://127.0.0.1" }, accepted],
+    [80, "GET", {}, rejected],
+    [80, "GET", { host: "example.com" }, rejected],
+    [80, "GET", { host: "localhost.example.com" }, rejected],
+    [80, "GET", { host: "localhost:81" }, rejected],
+    [80, "POST", { host: "example.com", origin: "http://localhost" }, rejected],
+    [80, "POST", { host: "localhost", origin: "http://example.com" }, rejected],
+    [80, "POST", { host: "localhost", origin: "http://localhost:81" }, rejected],
+    [80, "POST", { host: "localhost", origin: "https://localhost" }, rejected],
+    [80, "POST", { host: "localhost", origin: "null" }, rejected],
+    [4310, "GET", { host: "localhost" }, rejected],
+    [4310, "POST", { host: "localhost:4310", origin: "http://localhost" }, rejected],
+  ];
+  // Port 80 can be busy or privileged, so call the server's request handler without a socket.
+  const script = `
+    let handle;
+    Bun.serve = (options) => { handle = options.fetch; return { port: 80 }; };
+    await import(${JSON.stringify(new URL("./ui.ts", import.meta.url).href)});
+    const statuses = [];
+    for (const [port, method, headers] of ${JSON.stringify(cases)}) {
+      statuses.push((await handle(new Request("http://localhost/unknown", { method, headers }), { port })).status);
+    }
+    console.log(JSON.stringify(statuses));
+  `;
+  const run = spawnSync(bunPath(), ["-e", script], {
+    cwd: root, encoding: "utf8", env: { ...process.env, LANDSCAPE_WORKSPACES_DIR: join(root, "workspaces") },
+  });
+  assert.equal(run.status, 0, run.stderr);
+  const statuses = JSON.parse(run.stdout.trim().split("\n").at(-1));
+  const label = ([port, method, headers], status) => `${port} ${method} ${JSON.stringify(headers)} ${status}`;
+  assert.deepEqual(cases.map((request, index) => label(request, statuses[index])), cases.map((request) => label(request, request[3])));
+});
+
 test("Markdown preview sanitizes content and keeps comments accessible", { skip: !supportsDomTest }, async (t) => {
   const { JSDOM } = await import("jsdom");
   const read = (file) => readFileSync(new URL(file, import.meta.url), "utf8");
@@ -544,12 +595,7 @@ test("UI and chat share approvals while keeping tickets independent", async (t) 
   const initial = JSON.parse(cli("state", "TICKET-1").stdout);
   assert.equal(cli("artifact", "TICKET-1", "ticket", "PASS", initial.artifacts.ticket.fingerprint).status, 0);
 
-  const bun = process.platform === "win32"
-    ? spawnSync(process.env.ComSpec, ["/d", "/s", "/c", 'bun -e "console.log(process.execPath)"'], { encoding: "utf8", windowsVerbatimArguments: true })
-    : null;
-  if (bun) assert.equal(bun.status, 0, bun.stderr);
-  if (bun) assert.ok(bun.stdout.trim(), "Bun did not report its executable path");
-  const server = spawn(bun ? bun.stdout.trim() : "bun", [fileURLToPath(new URL("./ui.ts", import.meta.url))], {
+  const server = spawn(bunPath(), [fileURLToPath(new URL("./ui.ts", import.meta.url))], {
     cwd: root,
     env: { ...process.env, LANDSCAPE_UI_PORT: "0", LANDSCAPE_WORKSPACES_DIR: join(root, "workspaces") },
     stdio: ["ignore", "pipe", "pipe"],
@@ -803,10 +849,7 @@ test("global UI routes duplicate ticket IDs to their registered workspaces", asy
   writeFileSync(join(secondTicket, "slices", "S1", "04-verification.md"), "Verified");
   const registry = join(root, "registry");
   const env = { ...process.env, LANDSCAPE_UI_PORT: "0", LANDSCAPE_WORKSPACES_DIR: registry };
-  const bun = process.platform === "win32"
-    ? spawnSync(process.env.ComSpec, ["/d", "/s", "/c", 'bun -e "console.log(process.execPath)"'], { encoding: "utf8", windowsVerbatimArguments: true }).stdout.trim()
-    : "bun";
-  const server = spawn(bun, [fileURLToPath(new URL("./ui.ts", import.meta.url))], { cwd: first, env, stdio: ["ignore", "pipe", "pipe"] });
+  const server = spawn(bunPath(), [fileURLToPath(new URL("./ui.ts", import.meta.url))], { cwd: first, env, stdio: ["ignore", "pipe", "pipe"] });
   const stopped = new Promise((resolve) => server.once("close", resolve));
   t.after(async () => {
     if (server.exitCode === null && server.signalCode === null) server.kill();
