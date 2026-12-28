@@ -68,7 +68,8 @@ function poll(){
   pollPromise=(async()=>{try{
     const response=await fetch("/api/state");if(!response.ok)throw new Error(response.status);
     const next=await response.json();
-    if(["TEXTAREA","SELECT"].includes(document.activeElement?.tagName)||dragging||boardPointer||window.getSelection()?.isCollapsed===false){
+    if(boardPointer)return;
+    if(["TEXTAREA","SELECT"].includes(document.activeElement?.tagName)||dragging||window.getSelection()?.isCollapsed===false){
       $("#connection").textContent="Updates paused while editing or selecting text.";return;
     }
     const unavailable=response.headers?.get("x-landscape-unavailable");

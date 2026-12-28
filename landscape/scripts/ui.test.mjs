@@ -303,10 +303,12 @@ test("a board update does not interrupt opening a card with the pointer", { skip
   tickets[0].artifacts.ticket.content = "Updated brief";
   const target = document.querySelector('[data-t="SECOND"]');
   target.dispatchEvent(new window.MouseEvent("pointerdown", { bubbles: true }));
+  const connection = document.querySelector("#connection").textContent;
   target.focus();
   await wait();
   await window.eval("poll()");
   assert.equal(target.isConnected, true);
+  assert.equal(document.querySelector("#connection").textContent, connection);
   target.dispatchEvent(new window.MouseEvent("pointerup", { bubbles: true }));
   target.click();
   await wait();
