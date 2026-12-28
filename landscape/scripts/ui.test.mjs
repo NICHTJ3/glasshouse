@@ -359,7 +359,7 @@ test("board indicators and pending writes reflect server outcomes", { skip: !sup
   const slice = { id:"S1", threads:[], votes:[], review:{fingerprint:"review",approved:false}, ship:{candidateFingerprint:"ship"}, dirty:false,
     diff:"diff --git a/a.txt b/a.txt\n@@ -1 +1 @@\n-old\n+new\n" };
   const ticket = { id:"TICKET-1", board:{status:"review"}, slices:[slice], threads:[], votes:[],
-    artifacts:{ticket:{content:"Ticket"},prd:{},requirements:{},tickets:{}}, docsReview:{}, docs:{}, checklist:[] };
+    artifacts:{ticket:{content:"Ticket"},prd:{},requirements:{},tickets:{}}, docsReview:{}, docs:{}, checklist:[{item:"Untagged check",status:"PASS"}] };
   const writes = [];
   window.fetch = (path,options) => {
     if(options?.method==="POST")return new Promise(resolve=>writes.push({path,body:JSON.parse(options.body),resolve}));
@@ -383,6 +383,11 @@ test("board indicators and pending writes reflect server outcomes", { skip: !sup
   assert.match(document.querySelector('[data-card="TICKET-1"]').textContent,/Repository checks are not configured/);
   document.querySelector('[data-t="TICKET-1"]').click();
   assert.match(document.querySelector(".overview-status").textContent,/Repository checks are not configured/);
+  assert.match(document.querySelector("#content").textContent,/Untagged check/);
+  ticket.board={status:"done"};
+  await window.eval("poll()");
+  document.querySelector('[data-tab="4"]').click();
+  assert.equal(document.querySelector("#approve-ship").disabled,true);
   ticket.board={status:"in-progress"};
   await window.eval("poll()");
   document.querySelector('[data-tab="4"]').click();

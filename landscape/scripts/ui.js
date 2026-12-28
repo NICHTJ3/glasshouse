@@ -268,7 +268,7 @@ function renderContent(){
   applyPending();
 }
 function checklistHtml(t){
-  const items=(t.checklist||[]).filter(item=>!sl||item.sliceId===sl);
+  const items=(t.checklist||[]).filter(item=>!sl||!item.sliceId||item.sliceId===sl);
   return items.length?'<ul class="checklist">'+items.map(item=>'<li><span class="status-label">'+esc(item.status||"UNKNOWN")+'</span><span>'+esc(item.item)+'</span></li>').join("")+"</ul>":"<p>No checklist recorded.</p>";
 }
 function overviewHtml(t,s){
@@ -371,7 +371,7 @@ function shipHtml(s){
     (draft?'<div><dt>PR status</dt><dd>'+(draft.draft?"Draft":"Ready for review")+'</dd></div>':"")+'</dl>'+
     (draft?'<h4>'+esc(draft.title)+'</h4><div class="sec markdown">'+markdownPreview(draft.body)+'</div>':'<p>No pull request draft has been prepared.</p>')+
     '<p class="muted">Approval accepts this review and permits the agent to push this branch and create this pull request. It does not merge the pull request.</p>'+
-    '<div class="ship-actions"><button class="fail" id="rc"'+writeAttrs(reviewKind(),"reject")+'>Request changes</button> <button class="pass" id="approve-ship"'+writeAttrs(reviewKind(),"approve")+(!s.review?.fingerprint||!ship?.candidateFingerprint||ship.approved?" disabled":"")+'>Approve and push PR</button><span>'+(ship?.approved?"Approved":esc(ship?.blocker||"Not approved"))+'</span></div></section>';
+    '<div class="ship-actions"><button class="fail" id="rc"'+writeAttrs(reviewKind(),"reject")+'>Request changes</button> <button class="pass" id="approve-ship"'+writeAttrs(reviewKind(),"approve")+(!s.review?.fingerprint||!ship?.candidateFingerprint||ship.approved||cur()?.board.status==="done"?" disabled":"")+'>Approve and push PR</button><span>'+(ship?.approved?"Approved":esc(ship?.blocker||"Not approved"))+'</span></div></section>';
 }
 async function post(path,body,kind,action,label){
   const key=writeKey(kind),ticket=tk;
