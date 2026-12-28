@@ -14,6 +14,12 @@ test("UI accepts local requests on the listening port and rejects others", () =>
     assert.equal(allows(80, { host: name, origin: `http://${name}` }), true);
     assert.equal(allows(4310, { host: `${name}:4310`, origin: `http://${name}:4310` }), true);
     assert.equal(allows(80, { host: name }), true);
+    assert.equal(allows(80, { host: `${name}:80`, origin: `http://${name}:80` }), true);
+    assert.equal(allows(80, { host: `${name}:80` }), true);
+    assert.equal(allows(80, { host: `user@${name}:80` }), false);
+    assert.equal(allows(80, { host: `${name}:81` }), false);
+    assert.equal(allows(80, { host: name, origin: `http://user@${name}` }), false);
+    assert.equal(allows(80, { host: name, origin: `http://${name}:81` }), false);
   }
   assert.equal(allows(80, { host: "example.com" }, "GET"), false);
   assert.equal(allows(4310, { host: "localhost" }, "GET"), false);
