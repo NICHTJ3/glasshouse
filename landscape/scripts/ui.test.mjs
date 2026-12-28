@@ -201,6 +201,87 @@ test("Markdown preview sanitizes content and keeps comments accessible", { skip:
   assert.deepEqual(requests.filter(r=>r.method==="POST").at(-1).body,{ticket:"TICKET-1",phase:"docs",target:"work|general",body:"Please explain the plan"});
 });
 
+test("context is visible and supports existing and new line comments", { skip: !supportsDomTest }, async (t) => {
+  const { JSDOM } = await import("jsdom");
+  const read = (file) => readFileSync(new URL(file, import.meta.url), "utf8");
+  const dom = new JSDOM(read("./ui.html"), { url: "http://localhost/", runScripts: "outside-only" });
+  t.after(() => dom.window.close());
+  const { window } = dom, { document } = window;
+  const ticket = {
+    id: "TICKET-1", board: { status: "todo" }, slices: [], votes: [], checklist: [],
+    artifacts: { ticket: { content: "# Brief" }, prd: {}, requirements: {}, tickets: {} },
+    docsReview: {}, docs: { context: "# Context\nOriginal context" },
+    threads: [{ id: "context-thread", target: "ctx|L2", anchor: "Original context", status: "open",
+      messages: [{ role: "human", author: "Reviewer", body: "Existing feedback", at: "today" }] }],
+  };
+  const writes = [];
+  window.fetch = async (path, options) => {
+    if (options?.method === "POST") {
+      const body = JSON.parse(options.body);
+      writes.push(body);
+      ticket.threads.push({ id: "new-context-thread", target: body.target, anchor: body.anchor, status: "open",
+        messages: [{ role: "human", author: "Reviewer", body: body.body, at: "today" }] });
+    }
+    return { ok: true, json: async () => JSON.parse(JSON.stringify([ticket])) };
+  };
+  window.setInterval = () => 0;
+  window.HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  for (const file of ["./vendor/marked.js", "./vendor/purify.min.js", "./ui.js"]) window.eval(read(file));
+  const wait = () => new Promise(resolve => setTimeout(resolve, 0));
+  await wait();
+  document.querySelector('[data-t="TICKET-1"]').click();
+  assert.match(document.querySelector("#content").textContent, /Original context/);
+  document.querySelector('[data-doc-view="ctx"]').click();
+  assert.match(document.querySelector("#thread-context-thread").textContent, /Existing feedback/);
+  document.querySelector('[data-doc="ctx"][data-line="2"]').click();
+  const input = document.querySelector("[data-active-comment]");
+  input.value = "New context feedback";
+  input.dispatchEvent(new window.Event("input", { bubbles: true }));
+  document.querySelector('[data-send-inline="document"]').click();
+  await wait();
+  assert.deepEqual(writes.at(-1), { ticket: "TICKET-1", phase: "docs", target: "ctx|L2",
+    anchor: "Original context", body: "New context feedback" });
+  assert.match(document.querySelector("#thread-new-context-thread").textContent, /New context feedback/);
+});
+
+test("leaving a keyboard-selected card cancels the move and resumes board updates", { skip: !supportsDomTest }, async (t) => {
+  const { JSDOM } = await import("jsdom");
+  const read = (file) => readFileSync(new URL(file, import.meta.url), "utf8");
+  const dom = new JSDOM(read("./ui.html"), { url: "http://localhost/", runScripts: "outside-only" });
+  t.after(() => dom.window.close());
+  const { window } = dom, { document } = window;
+  const item = (id) => ({ id, board: { status: "todo" }, slices: [], threads: [], votes: [], docsReview: {}, docs: {},
+    artifacts: { ticket: { content: id }, prd: {}, requirements: {}, tickets: {} } });
+  const tickets = [item("FIRST"), item("SECOND")], writes = [];
+  window.fetch = async (path, options) => {
+    if (options?.method === "POST") writes.push(path);
+    return { ok: true, json: async () => JSON.parse(JSON.stringify(tickets)) };
+  };
+  let tick;
+  window.setInterval = (callback) => { tick = callback; return 0; };
+  for (const file of ["./vendor/marked.js", "./vendor/purify.min.js", "./ui.js"]) window.eval(read(file));
+  const wait = () => new Promise(resolve => setTimeout(resolve, 0));
+  await wait();
+  const first = document.querySelector('[data-card="FIRST"]');
+  first.focus();
+  first.dispatchEvent(new window.KeyboardEvent("keydown", { key: " ", bubbles: true }));
+  tickets[0].artifacts.ticket.content = "Updated brief";
+  await tick();
+  assert.doesNotMatch(document.querySelector('[data-card="FIRST"]').textContent, /Updated brief/);
+  document.querySelector('[data-card="SECOND"]').focus();
+  await wait();
+  await tick();
+  assert.match(document.querySelector('[data-card="FIRST"]').textContent, /Updated brief/);
+  const second = document.querySelector('[data-card="SECOND"]');
+  second.focus();
+  second.dispatchEvent(new window.KeyboardEvent("keydown", { key: " ", bubbles: true }));
+  assert.match(document.querySelector("#board-status").textContent, /Card selected/);
+  second.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  assert.match(document.querySelector("#board-status").textContent, /Move cancelled/);
+  assert.deepEqual(writes, []);
+  await wait();
+});
+
 test("board opens and writes duplicate ticket IDs in the selected workspace", { skip: !supportsDomTest }, async (t) => {
   const { JSDOM } = await import("jsdom");
   const read = (file) => readFileSync(new URL(file, import.meta.url), "utf8");

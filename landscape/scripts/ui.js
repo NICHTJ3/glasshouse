@@ -282,7 +282,7 @@ function checklistHtml(t){
 function overviewHtml(t,s){
   const open=threads().filter(h=>h.status!=="resolved").length;
   const votes=s?.votes||[];
-  return '<div class="overview"><section class="overview-main"><h3>Work brief</h3>'+md(t.artifacts.ticket.content,"ticket")+'<p class="eyebrow">WORK</p><h3>'+esc(s?.title||"No work prepared yet")+'</h3><p class="intent">'+esc(s?.intent||"No work intent recorded.")+'</p>'+
+  return '<div class="overview"><section class="overview-main"><h3>Work brief</h3>'+md(t.artifacts.ticket.content,"ticket")+(t.docs.context?'<h3>Context</h3>'+md(t.docs.context,"ctx"):"")+'<p class="eyebrow">WORK</p><h3>'+esc(s?.title||"No work prepared yet")+'</h3><p class="intent">'+esc(s?.intent||"No work intent recorded.")+'</p>'+
     '<h3>Checklist</h3>'+checklistHtml(t)+generalThreads("work|general","ticket|general")+'</section><aside class="overview-status"><h3>Review status</h3><dl><div><dt>Board</dt><dd>'+esc(t.board?.status||"Unknown")+'</dd></div>'+(t.board?.status==="blocked"&&t.board.reason?'<div><dt>Blocker</dt><dd>'+esc(t.board.reason)+'</dd></div>':"")+'<div><dt>Review</dt><dd>'+esc(s?.review?.approved?"Approved":s?.review?.blocker||"Not approved")+'</dd></div><div><dt>Open conversations</dt><dd>'+open+'</dd></div></dl>'+
     '<h4>Agent reviews</h4>'+(votes.length?'<ul class="vote-list">'+votes.map(v=>'<li><span>'+esc(v.reviewer)+'</span><strong>'+esc(v.vote||v.verdict||"Unknown")+'</strong></li>').join("")+"</ul>":"<p>No agent reviews recorded.</p>")+'</aside></div>';
 }
@@ -437,7 +437,11 @@ async function sendInlineComment(t){
   }
 }
 document.addEventListener("selectionchange",()=>{if(!["INPUT","TEXTAREA","SELECT"].includes(document.activeElement?.tagName)&&window.getSelection()?.isCollapsed)poll()});
-document.addEventListener("focusout",e=>{if(["INPUT","TEXTAREA","SELECT"].includes(e.target.tagName))poll()});
+document.addEventListener("focusout",e=>{
+  if(keyboardDrag?.id===e.target.dataset.card){
+    keyboardDrag=null;dragging=false;$("#board-status").textContent="Move cancelled.";poll();
+  }else if(["INPUT","TEXTAREA","SELECT"].includes(e.target.tagName))poll();
+});
 document.addEventListener("click",e=>{
   const t=e.target.closest?.("button")||e.target;
   const inbox=t.closest?.("[data-inbox-ticket]"),open=t.closest?.("[data-t]");
