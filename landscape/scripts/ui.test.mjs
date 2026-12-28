@@ -1,10 +1,31 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { get } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { isLocalRequest } from "./ui-origin.mjs";
+
+test("UI accepts local requests on the listening port and rejects others", () => {
+  const allows = (port, headers, method = "POST") => isLocalRequest({ method, headers: new Headers(headers) }, port);
+  for (const name of ["localhost", "127.0.0.1"]) {
+    assert.equal(allows(80, { host: name, origin: `http://${name}` }), true);
+    assert.equal(allows(4310, { host: `${name}:4310`, origin: `http://${name}:4310` }), true);
+    assert.equal(allows(80, { host: name }), true);
+    assert.equal(allows(80, { host: `${name}:80`, origin: `http://${name}:80` }), true);
+    assert.equal(allows(80, { host: `${name}:80` }), true);
+    assert.equal(allows(80, { host: `user@${name}:80` }), false);
+    assert.equal(allows(80, { host: `${name}:81` }), false);
+    assert.equal(allows(80, { host: name, origin: `http://user@${name}` }), false);
+    assert.equal(allows(80, { host: name, origin: `http://${name}:81` }), false);
+  }
+  assert.equal(allows(80, { host: "example.com" }, "GET"), false);
+  assert.equal(allows(4310, { host: "localhost" }, "GET"), false);
+  assert.equal(allows(80, { host: "localhost", origin: "http://example.com" }), false);
+  assert.equal(allows(4310, { host: "localhost:4310", origin: "http://localhost:4311" }), false);
+});
 
 test("knowledge is excluded from ticket state and rejected as a ticket ID", (t) => {
   const root = mkdtempSync(join(tmpdir(), "landscape-ticket-ids-"));
@@ -69,8 +90,14 @@ test("UI and chat share approvals while keeping tickets independent", async (t) 
   const initial = JSON.parse(cli("state", "TICKET-1").stdout);
   assert.equal(cli("artifact", "TICKET-1", "ticket", "PASS", initial.artifacts.ticket.fingerprint).status, 0);
 
-  const server = spawn("bun", [fileURLToPath(new URL("./ui.ts", import.meta.url))], {
+  const bun = process.platform === "win32"
+    ? spawnSync(process.env.ComSpec, ["/d", "/s", "/c", 'bun -e "console.log(process.execPath)"'], { encoding: "utf8", windowsVerbatimArguments: true })
+    : null;
+  if (bun) assert.equal(bun.status, 0, bun.stderr);
+  if (bun) assert.ok(bun.stdout.trim(), "Bun did not report its executable path");
+  const server = spawn(bun ? bun.stdout.trim() : "bun", [fileURLToPath(new URL("./ui.ts", import.meta.url))], {
     cwd: root,
+    env: { ...process.env, LANDSCAPE_UI_PORT: "0" },
     stdio: ["ignore", "pipe", "pipe"],
   });
   const stopped = new Promise((resolve) => server.once("close", resolve));
@@ -80,14 +107,26 @@ test("UI and chat share approvals while keeping tickets independent", async (t) 
     rmSync(root, { recursive: true, force: true });
   });
 
-  await new Promise((resolve, reject) => {
+  const base = await new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error("UI did not start")), 10_000);
-    server.stdout.once("data", () => { clearTimeout(timer); resolve(); });
+    server.stdout.once("data", (data) => {
+      clearTimeout(timer);
+      const match = data.toString().match(/http:\/\/localhost:(\d+)/);
+      if (!match) return reject(new Error(`Unexpected UI startup output: ${data}`));
+      resolve(`http://127.0.0.1:${match[1]}`);
+    });
     server.once("error", (error) => { clearTimeout(timer); reject(error); });
     server.once("close", (code) => { clearTimeout(timer); reject(new Error(`UI exited: ${code}`)); });
   });
 
-  const base = "http://127.0.0.1:4310";
+  const invalidHostStatus = await new Promise((resolve, reject) => {
+    get(`${base}/api/state`, { headers: { host: "example.com" } }, (response) => {
+      response.resume();
+      resolve(response.statusCode);
+    }).on("error", reject);
+  });
+  assert.equal(invalidHostStatus, 403);
+  assert.equal((await fetch(`${base}/api/board`, { method: "POST", headers: { origin: "http://example.com" } })).status, 403);
   for (const [path, contentType] of [["/", "text/html"], ["/ui.css", "text/css"], ["/ui.js", "text/javascript"]]) {
     const asset = await fetch(`${base}${path}`);
     assert.equal(asset.status, 200);

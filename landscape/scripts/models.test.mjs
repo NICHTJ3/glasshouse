@@ -32,7 +32,7 @@ test("repository overrides are private, isolated, and replaceable", (t) => {
   const worktree = join(root, "worktree");
   execFileSync("git", ["-C", first, "worktree", "add", "--orphan", worktree], { stdio: "ignore" });
   assert.deepEqual(readOverrides(worktree), config);
-  assert.equal(statSync(path).mode & 0o777, 0o600);
+  if (process.platform !== "win32") assert.equal(statSync(path).mode & 0o777, 0o600);
   writeOverrides(first, empty);
   assert.deepEqual(readOverrides(first), empty);
   assert.throws(() => writeOverrides(first, { version: 1, agents: { builder: { model: "inherit" } } }), /Invalid model override/);
