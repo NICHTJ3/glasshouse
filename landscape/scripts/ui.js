@@ -101,13 +101,16 @@ function cardSummary(t){
   return [t.board.status==="blocked"?t.board.reason:"",parent,count?count+" open "+(count===1?"thread":"threads"):""].filter(Boolean).join("\n");
 }
 const canApproveReview=(t,s)=>t.board.status==="review"&&!!s.review?.fingerprint&&!s.review.approved&&!!s.ship?.candidateFingerprint;
+// Cleanup removes the worktree of shipped work, so Done reports no missing or pending code approval.
+const isDone=t=>t.board.status==="done";
 function cardIndicators(t){
   const items=[];
   const slices=t.slices||[];
   if(t.board.status==="blocked"){
     items.push("Blocked");
   }else if(t.board.status==="done"){
-    items.push(slices.length&&slices.every(s=>s.ship?.approved)?"Push approved":slices.length&&slices.every(s=>s.review?.approved)?"Review approved":t.docsReview?.approved?"Documents approved":"No approval recorded");
+    const approval=slices.length&&slices.every(s=>s.ship?.approved)?"Push approved":slices.length&&slices.every(s=>s.review?.approved)?"Review approved":t.docsReview?.approved?"Documents approved":"";
+    if(approval)items.push(approval);
   }else{
     if(slices.some(s=>s.ship?.fingerprint&&!s.ship.approved))items.push("Push approval needed");
     else if(slices.some(s=>canApproveReview(t,s)))items.push("Review needed");
@@ -196,8 +199,8 @@ function renderDrawer(){
       (v.findings||[]).map(f=>"<div>"+esc(typeof f==="string"?f:JSON.stringify(f))+"</div>").join("")+
       (v.blockers||[]).map(b=>'<div class="cmt">'+esc(b.target)+" — "+esc(b.comment)+"</div>").join("")+"</div>").join("")+
     (isCode()?"":'<div><button class="fail" id="rc"'+writeAttrs(reviewKind(),"reject")+'>Request changes</button> <button class="pass" id="ok"'+writeAttrs(reviewKind(),"approve")+(!review?.fingerprint?" disabled":"")+'>Approve document review</button></div>')+
-    '<p>Review: '+(review?.approved?"approved":"not approved")+"</p>"+
-    (review?.blocker?'<p class="error">'+esc(review.blocker)+"</p>":""));
+    (isCode()&&isDone(t)&&!review?.approved?"":'<p>Review: '+(review?.approved?"approved":"not approved")+"</p>"+
+    (review?.blocker?'<p class="error">'+esc(review.blocker)+"</p>":"")));
   applyPending();
 }
 function threadHtml(h,prefix=""){
@@ -283,7 +286,7 @@ function overviewHtml(t,s){
   const open=threads().filter(h=>h.status!=="resolved").length;
   const votes=s?.votes||[];
   return '<div class="overview"><section class="overview-main"><h3>Work brief</h3>'+md(t.artifacts.ticket.content,"ticket")+(t.docs.context?'<h3>Context</h3>'+md(t.docs.context,"ctx"):"")+'<p class="eyebrow">WORK</p><h3>'+esc(s?.title||"No work prepared yet")+'</h3><p class="intent">'+esc(s?.intent||"No work intent recorded.")+'</p>'+
-    '<h3>Checklist</h3>'+checklistHtml(t)+generalThreads("work|general","ticket|general")+'</section><aside class="overview-status"><h3>Review status</h3><dl><div><dt>Board</dt><dd>'+esc(t.board?.status||"Unknown")+'</dd></div>'+(t.board?.status==="blocked"&&t.board.reason?'<div><dt>Blocker</dt><dd>'+esc(t.board.reason)+'</dd></div>':"")+'<div><dt>Review</dt><dd>'+esc(s?.review?.approved?"Approved":s?.review?.blocker||"Not approved")+'</dd></div><div><dt>Open conversations</dt><dd>'+open+'</dd></div></dl>'+
+    '<h3>Checklist</h3>'+checklistHtml(t)+generalThreads("work|general","ticket|general")+'</section><aside class="overview-status"><h3>Review status</h3><dl><div><dt>Board</dt><dd>'+esc(t.board?.status||"Unknown")+'</dd></div>'+(t.board?.status==="blocked"&&t.board.reason?'<div><dt>Blocker</dt><dd>'+esc(t.board.reason)+'</dd></div>':"")+'<div><dt>Review</dt><dd>'+esc(s?.review?.approved?"Approved":isDone(t)?"No action needed":s?.review?.blocker||"Not approved")+'</dd></div><div><dt>Open conversations</dt><dd>'+open+'</dd></div></dl>'+
     '<h4>Agent reviews</h4>'+(votes.length?'<ul class="vote-list">'+votes.map(v=>'<li><span>'+esc(v.reviewer)+'</span><strong>'+esc(v.vote||v.verdict||"Unknown")+'</strong></li>').join("")+"</ul>":"<p>No agent reviews recorded.</p>")+'</aside></div>';
 }
 function artifact(key,label,docKey){
@@ -365,7 +368,7 @@ function diffHtml(s){
   const top=shipHtml(s)+generalThreads("slice");
   if(s.diff.startsWith("# "))return top+'<pre class="error">'+esc(s.diff)+"</pre>";
   const files=diffFiles(s);
-  let out=top+(s.dirty?'<p class="notice">This diff includes uncommitted changes. Commit them before approving the review.</p>':"");
+  let out=top+(s.dirty?'<p class="notice">This diff includes uncommitted changes.'+(isDone(cur())?"":" Commit them before approving the review.")+'</p>':"");
   if(s.untracked?.length)out+='<p>Untracked files are listed below. Stage them to show their contents in the diff.</p><ul>'+s.untracked.map(file=>'<li>'+esc(file)+'</li>').join("")+'</ul>';
   if(s.commits?.length)out+='<details id="commit-list"><summary>Commits ('+s.commits.length+')</summary>'+s.commits.map(c=>'<div class="commit"><code>'+esc(c.hash.slice(0,7))+'</code> '+esc(c.subject)+'</div>').join("")+'</details>';
   if(!files.length)return out+"<p>No changes to show.</p>";
@@ -392,7 +395,7 @@ function shipHtml(s){
     (draft?'<div><dt>PR status</dt><dd>'+(draft.draft?"Draft":"Ready for review")+'</dd></div>':"")+'</dl>'+
     (draft?'<h4>'+esc(draft.title)+'</h4><div class="sec markdown">'+markdownPreview(draft.body)+'</div>':'<p>No pull request draft has been prepared.</p>')+
     '<p class="muted">Approval accepts this review and permits the agent to push this branch and create this pull request. It does not merge the pull request.</p>'+
-    '<div class="ship-actions"><button class="fail" id="rc"'+writeAttrs(reviewKind(),"reject")+'>Request changes</button> <button class="pass" id="approve-ship"'+writeAttrs(reviewKind(),"approve")+(!s.review?.fingerprint||!ship?.candidateFingerprint||ship.approved||cur()?.board.status==="done"?" disabled":"")+'>Approve and push PR</button><span>'+(ship?.approved?"Approved":esc(ship?.blocker||"Not approved"))+'</span></div></section>';
+    '<div class="ship-actions"><button class="fail" id="rc"'+writeAttrs(reviewKind(),"reject")+'>Request changes</button> <button class="pass" id="approve-ship"'+writeAttrs(reviewKind(),"approve")+(!s.review?.fingerprint||!ship?.candidateFingerprint||ship.approved||cur()?.board.status==="done"?" disabled":"")+'>Approve and push PR</button><span>'+(ship?.approved?"Approved":isDone(cur())?"No action needed":esc(ship?.blocker||"Not approved"))+'</span></div></section>';
 }
 async function post(path,body,kind,action,label){
   const key=writeKey(kind),ticket=tk;

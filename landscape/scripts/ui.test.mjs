@@ -537,6 +537,19 @@ test("board indicators and pending writes reflect server outcomes", { skip: !sup
   await window.eval("poll()");
   document.querySelector('[data-tab="4"]').click();
   assert.equal(document.querySelector("#approve-ship").disabled,true);
+  // Cleanup removes the worktree of shipped work, so Done must not ask for a commit or an approval.
+  const beforeCleanup={review:slice.review,ship:slice.ship,dirty:slice.dirty};
+  Object.assign(slice,{review:{blocker:"Commit changes before approving the review."},ship:{blocker:"Commit changes before approving a push."},dirty:true});
+  await window.eval("poll()");
+  assert.doesNotMatch(document.querySelector('[data-card="TICKET-1"]').textContent,/No approval recorded/);
+  document.querySelector('[data-tab="4"]').click();
+  assert.equal(document.querySelector("#approve-ship").disabled,true);
+  assert.equal(document.querySelector(".ship-actions span").textContent,"No action needed");
+  assert.doesNotMatch(document.body.textContent,/Commit (them|changes)|not approved/i);
+  document.querySelector('[data-tab="-1"]').click();
+  assert.match(document.querySelector(".overview-status").textContent,/No action needed/);
+  assert.doesNotMatch(document.body.textContent,/Commit (them|changes)/);
+  Object.assign(slice,beforeCleanup);
   ticket.board={status:"in-progress"};
   await window.eval("poll()");
   document.querySelector('[data-tab="4"]').click();
